@@ -43,6 +43,47 @@ def run_cli_json(args: list[str], stdin_bytes: bytes) -> dict:
     return json.loads(cp.stdout.decode("utf-8"))
 
 
+def expand_sklearn_hyperparam_names(kernel) -> list[str]:
+    names: list[str] = []
+    for hp in kernel.hyperparameters:
+        if hp.fixed:
+            continue
+        if hp.n_elements == 1:
+            names.append(hp.name)
+        else:
+            for idx in range(hp.n_elements):
+                names.append(f"{hp.name}_{idx}")
+    return names
+
+
+def canonical_mbt_param_name(name: str) -> str:
+    parts = name.split(".")
+    prefixes: list[str] = []
+    idx = 0
+    while idx < len(parts) and parts[idx] in ("k1", "k2"):
+        prefixes.append(parts[idx])
+        idx += 1
+    rem = parts[idx:]
+    if len(rem) == 2 and rem[0] == "constant" and rem[1] == "value":
+        leaf = "constant_value"
+    elif len(rem) == 2:
+        leaf = rem[1]
+    else:
+        leaf = "_".join(rem)
+    return "__".join([*prefixes, leaf])
+
+
+def align_sklearn_grad(kernel, sk_grad: np.ndarray, mbt_names: list[str]) -> np.ndarray:
+    sk_names = expand_sklearn_hyperparam_names(kernel)
+    assert len(sk_names) == len(sk_grad), f"sklearn name/grad length mismatch: {sk_names} vs {len(sk_grad)}"
+    sk_map = dict(zip(sk_names, [float(v) for v in sk_grad]))
+    canon_mbt = [canonical_mbt_param_name(n) for n in mbt_names]
+    assert len(canon_mbt) == len(sk_names) and set(canon_mbt) == set(sk_map.keys()), (
+        f"Hyperparameter name mismatch: mbt={canon_mbt} vs sklearn={sk_names}"
+    )
+    return np.array([sk_map[c] for c in canon_mbt], dtype=np.float64)
+
+
 def main() -> int:
     X = np.array([[0.0, 0.2], [0.4, -0.3], [0.8, 0.5], [1.2, -0.1], [1.6, 0.9], [2.0, 0.3]], dtype=np.float64)
     y = np.array([1.2, 0.4, -0.8, -1.5, 0.6, 2.3], dtype=np.float64)
@@ -83,8 +124,10 @@ def main() -> int:
         mbt_lml = run_cli_json(["lml", "--stdin"], payload)
         mbt_pred = run_cli_json(["predict", "--stdin", "--no-opt", "--cov"], payload)
 
+        sk_grad_aligned = align_sklearn_grad(gpr.kernel_, sk_grad, mbt_lml["param_names"])
+
         e_lml = abs(mbt_lml["log_marginal_likelihood"] - float(sk_lml))
-        e_grad = float(np.max(np.abs(np.array(mbt_lml["lml_grad"]) - sk_grad)))
+        e_grad = float(np.max(np.abs(np.array(mbt_lml["lml_grad"]) - sk_grad_aligned)))
         e_mean = float(np.max(np.abs(np.array(mbt_pred["mean"]) - sk_mean)))
         e_cov = float(np.max(np.abs(np.array(mbt_pred["covariance"]).reshape(3, 3) - sk_cov)))
 
@@ -98,7 +141,7 @@ def main() -> int:
         assert e_mean < 1e-11, f"{spec} pred mean drift vs sklearn: {e_mean}"
         assert e_cov < 1e-11, f"{spec} pred cov drift vs sklearn: {e_cov}"
 
-    # Verify hyperparameter optimization quality on Forrester 1D vs sklearn L-BFGS-B
+    # Verify hyperparameter optimization quality & exact LML evaluation parity on Forrester 1D vs sklearn L-BFGS-B
     forr_csv = (REPO / "examples" / "forrester_1d.csv").read_bytes()
     mbt_fit = run_cli_json(["fit", "--stdin"], forr_csv)
     X_f = np.array([[0.0], [0.1], [0.25], [0.4], [0.55], [0.7], [0.85], [1.0]], dtype=np.float64)
@@ -112,13 +155,20 @@ def main() -> int:
         n_restarts_optimizer=3,
         random_state=42,
     ).fit(X_f, y_f)
-    opt_lml_diff = abs(mbt_fit["model"]["log_marginal_likelihood"] - float(sk_opt.log_marginal_likelihood_value_))
-    assert opt_lml_diff < 1e-2, f"Optimized LML diverged from sklearn: {opt_lml_diff}"
+    mbt_opt_lml = float(mbt_fit["model"]["log_marginal_likelihood"])
+    sk_opt_lml = float(sk_opt.log_marginal_likelihood_value_)
+    assert mbt_opt_lml >= sk_opt_lml - 1e-2, (
+        f"moonbit-gp optimized LML ({mbt_opt_lml}) worse than sklearn ({sk_opt_lml})"
+    )
+    sk_lml_at_mbt = float(sk_opt.log_marginal_likelihood(np.array(mbt_fit["model"]["log_theta"], dtype=np.float64)))
+    opt_eval_err = abs(mbt_opt_lml - sk_lml_at_mbt)
+    assert opt_eval_err < 1e-11, f"LML evaluation mismatch at moonbit-gp optimum vs sklearn: {opt_eval_err}"
 
     print(
         f"[SKLEARN PASS] 8 kernel families verified vs scikit-learn | "
         f"lml_err={max_lml_err:.3e} grad_err={max_grad_err:.3e} "
-        f"mean_err={max_pred_err:.3e} cov_err={max_cov_err:.3e} opt_lml_diff={opt_lml_diff:.3e}"
+        f"mean_err={max_pred_err:.3e} cov_err={max_cov_err:.3e} "
+        f"mbt_opt_lml={mbt_opt_lml:.6f} sk_opt_lml={sk_opt_lml:.6f} opt_eval_err={opt_eval_err:.3e}"
     )
     return 0
 
