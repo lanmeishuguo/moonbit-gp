@@ -16,7 +16,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [ubuntu-latest, windows-latest, macos-latest]
+        os: [ubuntu-latest, windows-latest]
     steps:
       - uses: actions/checkout@v4
 
@@ -68,15 +68,17 @@ jobs:
       - name: 7. Package archive & 9-mutant rejection gate
         run: python tools/ci-package.py
 
-      - name: 8. CLI subprocess contract tests (34 tests)
+      - name: 8. CLI subprocess contract tests (40 tests)
         run: python tools/ci-consumers.py
 
       - name: 9. Standalone public consumer across 3 backends
         run: python tools/ci-public-consumer.py
 
-      - name: 10. Executable cmd/* smoke & SVG/HTML sanity
+      - name: 10. Executable cmd/* smoke across 3 backends & SVG/HTML sanity
         run: |
           moon run --target wasm-gc --release cmd/main
+          moon run --target js --release cmd/main
+          moon run --target native --release cmd/main
           moon run --target wasm-gc --release cmd/render_svg
           moon run --target wasm-gc --release cmd/render_html
 

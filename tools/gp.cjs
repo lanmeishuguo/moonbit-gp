@@ -5,7 +5,7 @@ const fs = require("node:fs");
 const path = require("node:path");
 
 const MAX_INPUT_BYTES = 16 * 1024 * 1024; // 16 MiB fail-closed cap
-const CLI_VERSION = "0.2.0";
+const CLI_VERSION = "0.2.1";
 const REPO_ROOT = path.resolve(__dirname, "..");
 
 function loadMoonBitLib() {
@@ -128,6 +128,7 @@ function printHelp() {
     "Commands:",
     "  fit <file|--stdin>         Fit Gaussian Process Regressor (Cholesky + L-BFGS-B)",
     "  predict <file|--stdin>     Fit GP and predict posterior mean/std/95% CI [--cov]",
+    "  eval <file|--stdin>        Fit GP and evaluate held-out RMSE/MAE/R2/NLPD/95% coverage",
     "  lml <file|--stdin>         Evaluate exact Log Marginal Likelihood & analytical gradients",
     "  loocv <file|--stdin>       Compute exact closed-form LOOCV (Rasmussen & Williams Eq. 5.12)",
     "  suggest <file|--stdin>     Suggest next query or parallel q-EI batch [--batch N] [--acq SPEC]",
@@ -336,6 +337,20 @@ function dispatch(opts, lib) {
           opts.normalizeY,
           opts.optimize,
           opts.cov,
+          opts.restarts,
+          opts.seed
+        )
+      );
+    }
+    case "eval": {
+      const raw = getSingleInputBytes(opts);
+      return JSON.parse(
+        lib.gp_eval_bytes(
+          raw,
+          opts.kernel,
+          opts.alpha,
+          opts.normalizeY,
+          opts.optimize,
           opts.restarts,
           opts.seed
         )

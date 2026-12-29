@@ -43,7 +43,7 @@ def main() -> int:
 
     # 1-2: --version and --help
     r = run_cli(["--version"])
-    check("version_flag", r.returncode == 0 and b"moonbit-gp 0.2.0" in r.stdout, r.stderr.decode("utf-8", "replace"))
+    check("version_flag", r.returncode == 0 and b"moonbit-gp 0.2.1" in r.stdout, r.stderr.decode("utf-8", "replace"))
     r = run_cli(["--help"])
     check("help_flag", r.returncode == 0 and b"render-html" in r.stdout)
 
@@ -236,6 +236,19 @@ def main() -> int:
         r = run_cli(["audit", str(EX / "noaa_mauna_loa_co2.csv"), "--no-opt"])
         j = json.loads(r.stdout.decode("utf-8")) if r.returncode == 0 else {}
         check("noaa_mauna_loa_real_co2_audit", r.returncode == 0 and j.get("certified") is True and j["model"].get("n_train") == 60)
+
+        # 39: Real NOAA Mauna Loa 2026 held-out evaluation (`eval` subcommand) -> 100% 95% CI coverage & RMSE < 1.0 ppm
+        r = run_cli(["eval", str(EX / "noaa_mauna_loa_co2.csv")])
+        j = json.loads(r.stdout.decode("utf-8")) if r.returncode == 0 else {}
+        check(
+            "eval_noaa_2026_heldout_coverage",
+            r.returncode == 0 and j.get("n_test") == 6 and j.get("coverage95") == 1.0 and j.get("rmse", 99.0) < 1.0,
+            str(j),
+        )
+
+        # 40: `eval` fails closed (exit 2) when dataset omits # TEST_Y / y_test
+        r = run_cli(["eval", str(EX / "forrester_1d.csv"), "--no-opt"])
+        check("eval_missing_test_y_exit_2", r.returncode == 2)
 
     print(f"[PASS] All {passed}/{total} CLI subprocess contract tests passed.")
     return 0

@@ -394,6 +394,11 @@ pub fn render_gp_svg(
     match bo_result {
       Some(bo) => {
         let m_steps = bo.history.length()
+        if m_steps == 0 {
+          return Err(
+            InvalidConfig("Cannot render BO convergence from empty history"),
+          )
+        }
         let mut b_lo = bo.history[0].best_y
         let mut b_hi = bo.history[0].best_y
         for i = 1; i < m_steps; i = i + 1 {

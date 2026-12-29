@@ -466,9 +466,9 @@ pub fn bo_suggest_next(
       let top_indices : Array[Int32] = []
       for _t = 0; _t < k_top; _t = _t + 1 {
         let mut bi = -1
-        let mut bs = -1.0e308
+        let mut bs = 0.0
         for i = 0; i < n_c; i = i + 1 {
-          if !used[i] && scores[i] > bs {
+          if !used[i] && scores[i].is_finite() && (bi < 0 || scores[i] > bs) {
             bs = scores[i]
             bi = i
           }
@@ -477,6 +477,11 @@ pub fn bo_suggest_next(
           used[bi] = true
           top_indices.push(bi)
         }
+      }
+      if top_indices.length() == 0 {
+        return Err(
+          OptimizationError("No finite acquisition candidate found in bounds"),
+        )
       }
       let first_idx = top_indices[0]
       let mut best_sugg : BoSuggestion = {

@@ -125,6 +125,50 @@ pub fn gp_predict_bytes(
 }
 
 ///|
+/// Fit GP and evaluate held-out accuracy & 95% CI calibration on dataset `x_test`/`y_test`.
+#export_name("gp_eval_bytes")
+pub fn gp_eval_bytes(
+  raw : Bytes,
+  kernel_override : String,
+  alpha_override : Double,
+  normalize_y_override : Int32,
+  optimize : Bool,
+  n_restarts : Int32,
+  seed : Int32,
+) -> String {
+  let ds0 = match @gp.parse_gp_bytes(raw) {
+    Err(e) => return envelope_err(e.message(), exit_code=2)
+    Ok(d) => d
+  }
+  let ds = match
+    apply_overrides(ds0, kernel_override, alpha_override, normalize_y_override) {
+    Err(e) => return envelope_err(e.message(), exit_code=2)
+    Ok(d) => d
+  }
+  if ds.x_test.length() == 0 || ds.y_test.length() == 0 {
+    return envelope_err(
+      "Dataset must provide both x_test (# TEST:) and y_test (# TEST_Y:) for `eval`",
+      exit_code=2,
+    )
+  }
+  let model = match
+    @gp.fit_dataset(
+      ds,
+      optimize_hyperparams=optimize,
+      n_restarts~,
+      seed=seed.to_uint64(),
+    ) {
+    Err(e) => return envelope_err(e.message(), exit_code=2)
+    Ok(m) => m
+  }
+  match @gp.gpr_evaluate(model, ds.x_test, ds.y_test) {
+    Err(e) => envelope_err(e.message(), exit_code=2)
+    Ok(metrics) =>
+      envelope_ok(@gp.eval_to_json(model, ds.x_test, ds.y_test, metrics))
+  }
+}
+
+///|
 /// Evaluate exact LML and analytical log-hyperparameter gradients on raw dataset bytes.
 #export_name("gp_lml_bytes")
 pub fn gp_lml_bytes(

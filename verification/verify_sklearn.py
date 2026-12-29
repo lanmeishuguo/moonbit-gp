@@ -175,11 +175,13 @@ def main() -> int:
     # Verify real public-domain NOAA Mauna Loa CO2 (2016-2025 -> 2026 forecast) against sklearn
     noaa_bytes = (REPO / "examples" / "noaa_mauna_loa_co2.csv").read_bytes()
     noaa_txt = noaa_bytes.decode("utf-8")
-    noaa_x, noaa_y, noaa_x_test, noaa_alpha_ps = [], [], [], []
+    noaa_x, noaa_y, noaa_x_test, noaa_y_test, noaa_alpha_ps = [], [], [], [], []
     for ln in noaa_txt.splitlines():
         s = ln.strip()
         if s.startswith("# TEST:"):
             noaa_x_test.append([float(s.split(":", 1)[1].strip())])
+        elif s.startswith("# TEST_Y:"):
+            noaa_y_test = [float(v.strip()) for v in s.split(":", 1)[1].split(",")]
         elif s.startswith("# ALPHA_PER_SAMPLE:"):
             noaa_alpha_ps = [float(v.strip()) for v in s.split(":", 1)[1].split(",")]
         elif s and not s.startswith("#") and not s.startswith("years_since_2016"):
@@ -189,6 +191,7 @@ def main() -> int:
     X_noaa = np.array(noaa_x, dtype=np.float64)
     y_noaa = np.array(noaa_y, dtype=np.float64)
     X_noaa_te = np.array(noaa_x_test, dtype=np.float64)
+    y_noaa_te = np.array(noaa_y_test, dtype=np.float64)
     noaa_alpha = 1e-8 + np.array(noaa_alpha_ps, dtype=np.float64)
     sk_noaa_k = (
         ConstantKernel(100.0) * RBF(10.0)
@@ -199,20 +202,28 @@ def main() -> int:
     sk_noaa = GaussianProcessRegressor(kernel=sk_noaa_k, alpha=noaa_alpha, optimizer=None, normalize_y=True).fit(X_noaa, y_noaa)
     sk_noaa_lml, sk_noaa_grad = sk_noaa.log_marginal_likelihood(sk_noaa.kernel_.theta, eval_gradient=True)
     sk_noaa_mean, sk_noaa_cov = sk_noaa.predict(X_noaa_te, return_cov=True)
+    sk_noaa_r2 = float(sk_noaa.score(X_noaa_te, y_noaa_te))
     mbt_noaa_lml = run_cli_json(["lml", "--stdin"], noaa_bytes)
     mbt_noaa_pred = run_cli_json(["predict", "--stdin", "--no-opt", "--cov"], noaa_bytes)
+    mbt_noaa_eval_fixed = run_cli_json(["eval", "--stdin", "--no-opt"], noaa_bytes)
+    mbt_noaa_eval_opt = run_cli_json(["eval", "--stdin"], noaa_bytes)
     noaa_lml_err = abs(mbt_noaa_lml["log_marginal_likelihood"] - float(sk_noaa_lml))
     noaa_grad_err = float(np.max(np.abs(np.array(mbt_noaa_lml["lml_grad"]) - align_sklearn_grad(sk_noaa.kernel_, sk_noaa_grad, mbt_noaa_lml["param_names"]))))
     noaa_mean_err = float(np.max(np.abs(np.array(mbt_noaa_pred["mean"]) - sk_noaa_mean)))
     noaa_cov_err = float(np.max(np.abs(np.array(mbt_noaa_pred["covariance"]).reshape(6, 6) - sk_noaa_cov)))
-    assert noaa_lml_err < 1e-11 and noaa_grad_err < 1e-10 and noaa_mean_err < 1e-11 and noaa_cov_err < 1e-11, (
-        f"NOAA Mauna Loa drift vs sklearn: lml={noaa_lml_err}, grad={noaa_grad_err}, mean={noaa_mean_err}, cov={noaa_cov_err}"
+    noaa_r2_err = abs(mbt_noaa_eval_fixed["r2"] - sk_noaa_r2)
+    assert noaa_lml_err < 1e-11 and noaa_grad_err < 1e-10 and noaa_mean_err < 1e-11 and noaa_cov_err < 1e-11 and noaa_r2_err < 1e-11, (
+        f"NOAA Mauna Loa drift vs sklearn: lml={noaa_lml_err}, grad={noaa_grad_err}, mean={noaa_mean_err}, cov={noaa_cov_err}, r2={noaa_r2_err}"
+    )
+    assert mbt_noaa_eval_opt["coverage95"] == 1.0 and mbt_noaa_eval_opt["rmse"] < 1.0, (
+        f"NOAA 2026 optimized forecast check failed: {mbt_noaa_eval_opt}"
     )
 
     print(
         f"[SKLEARN PASS] {len(cases)} kernel/heteroscedastic cases + NOAA Mauna Loa CO2 verified vs scikit-learn | "
         f"lml_err={max(max_lml_err, noaa_lml_err):.3e} grad_err={max(max_grad_err, noaa_grad_err):.3e} "
         f"mean_err={max(max_pred_err, noaa_mean_err):.3e} cov_err={max(max_cov_err, noaa_cov_err):.3e} "
+        f"r2_err={noaa_r2_err:.3e} noaa2026_rmse={mbt_noaa_eval_opt['rmse']:.4f} cov95={mbt_noaa_eval_opt['coverage95']:.2f} "
         f"mbt_opt_lml={mbt_opt_lml:.6f} sk_opt_lml={sk_opt_lml:.6f} opt_eval_err={opt_eval_err:.3e}"
     )
     return 0

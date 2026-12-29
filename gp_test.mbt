@@ -2035,3 +2035,65 @@ test "gpr: fixed-parameter box bounds (lo == hi) lock selected hyperparameters d
   assert_near(th[2], locked_log_w, 1.0e-12)
   assert_certified_gp(@gp.audit_gp(model))
 }
+
+///|
+test "parser: TEST_Y and JSON y_test unit-scaling, mismatch rejection, and eval_to_json" {
+  let csv =
+    #|# X_UNIT: mm
+    #|# Y_UNIT: mv
+    #|# KERNEL: Constant(1.0) * RBF(0.4) + White(1.0e-5)
+    #|# TEST: 250.0
+    #|# TEST: 750.0
+    #|# TEST_Y: 1250.0, 1750.0
+    #|x,y
+    #|0.0,1000.0
+    #|500.0,1500.0
+    #|1000.0,2000.0
+  let ds = match @gp.parse_gp_text(csv) {
+    Ok(d) => d
+    Err(e) => fail(e.message())
+  }
+  assert_eq(ds.y_test.length(), 2)
+  assert_near(ds.y_test[0], 1.25, 1.0e-15)
+  assert_near(ds.y_test[1], 1.75, 1.0e-15)
+  let model = match @gp.fit_dataset(ds, optimize_hyperparams=false) {
+    Ok(m) => m
+    Err(e) => fail(e.message())
+  }
+  let metrics = match @gp.gpr_evaluate(model, ds.x_test, ds.y_test) {
+    Ok(m) => m
+    Err(e) => fail(e.message())
+  }
+  let js = @gp.eval_to_json(model, ds.x_test, ds.y_test, metrics)
+  assert_true(js.contains("\"command\": \"eval\""))
+  assert_true(js.contains("\"coverage95\""))
+  // Length mismatch between x_test and y_test fails closed
+  assert_true(
+    @gp.parse_gp_text(
+      "{\"x\": [[0.0], [1.0]], \"y\": [1.0, 2.0], \"x_test\": [[0.5]], \"y_test\": [1.5, 2.0]}",
+    )
+    is Err(@gp.DimensionMismatch(_)),
+  )
+}
+
+///|
+test "svg: render_gp_svg rejects empty BO history fail-closed" {
+  let x = [[0.0, 0.0], [1.0, 0.0], [0.0, 1.0], [1.0, 1.0]]
+  let y = [1.0, 2.0, 1.5, 2.5]
+  let model = match @gp.gpr_fit(x, y, @gp.default_gpr_config(@gp.rbf(1.0))) {
+    Ok(m) => m
+    Err(e) => fail(e.message())
+  }
+  let empty_bo : @gp.BoResult = {
+    best_x: [0.0, 0.0],
+    best_y: 1.0,
+    history: [],
+    final_model: model,
+    initial_best_y: 1.0,
+    regret_reduction: 0.0,
+  }
+  assert_true(
+    @gp.render_gp_svg(model, bo_result=Some(empty_bo))
+    is Err(@gp.InvalidConfig(_)),
+  )
+}

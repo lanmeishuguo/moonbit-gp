@@ -1,6 +1,6 @@
 ///|
 /// Package semantic version for `lanmeishuguo/gp`.
-pub const GP_VERSION : String = "0.2.0"
+pub const GP_VERSION : String = "0.2.1"
 
 ///|
 /// JSON output schema version emitted by all structured report serializers and CLI commands.

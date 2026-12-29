@@ -148,6 +148,32 @@ pub fn predict_to_json(
 }
 
 ///|
+/// Serialize held-out evaluation metrics (`GprEvalMetrics`) to versioned JSON.
+pub fn eval_to_json(
+  model : GprModel,
+  x_test : Array[Array[Double]],
+  y_test : Array[Double],
+  metrics : GprEvalMetrics,
+) -> String {
+  let root : Map[String, Json] = Map([])
+  root["schema_version"] = j_str(SCHEMA_VERSION)
+  root["tool"] = j_str("moonbit-gp")
+  root["command"] = j_str("eval")
+  root["kernel"] = j_str(kernel_to_string(model.kernel))
+  root["n_train"] = j_int(model.x_train.length())
+  root["n_test"] = j_int(x_test.length())
+  root["x_test"] = j_mat(x_test)
+  root["y_test"] = j_num_array(y_test)
+  root["rmse"] = j_num(metrics.rmse)
+  root["mae"] = j_num(metrics.mae)
+  root["r2"] = j_num(metrics.r2)
+  root["nlpd"] = j_num(metrics.nlpd)
+  root["coverage95"] = j_num(metrics.coverage95)
+  root["max_abs_error"] = j_num(metrics.max_abs_error)
+  Json::object(root).stringify(indent=2)
+}
+
+///|
 /// Serialize exact LML and analytical log-hyperparameter gradients to versioned JSON.
 pub fn lml_to_json(
   kernel : Kernel,

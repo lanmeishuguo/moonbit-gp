@@ -4,6 +4,7 @@ pub(all) struct GpDataset {
   x : Array[Array[Double]]
   y : Array[Double]
   x_test : Array[Array[Double]]
+  y_test : Array[Double]
   kernel : Kernel
   alpha : Double
   alpha_per_sample : Array[Double]?
@@ -766,6 +767,7 @@ fn apply_physical_scaling(
   x_raw : Array[Array[Double]],
   y_raw : Array[Double],
   x_test_raw : Array[Array[Double]],
+  y_test_raw : Array[Double],
   bounds_raw : Array[(Double, Double)]?,
   alpha_per_sample_raw : Array[Double]?,
   x_unit_scale : Double,
@@ -777,6 +779,7 @@ fn apply_physical_scaling(
     Array[Array[Double]],
     Array[Double],
     Array[Array[Double]],
+    Array[Double],
     Array[(Double, Double)]?,
     Array[Double]?,
     Array[Double],
@@ -848,6 +851,28 @@ fn apply_physical_scaling(
     }
     x_test_scaled.push(row)
   }
+  let y_test_scaled : Array[Double] = []
+  if y_test_raw.length() > 0 {
+    if y_test_raw.length() != x_test_raw.length() {
+      return Err(
+        DimensionMismatch(
+          "y_test length (" +
+          y_test_raw.length().to_string() +
+          ") does not match x_test row count (" +
+          x_test_raw.length().to_string() +
+          ")",
+        ),
+      )
+    }
+    for i = 0; i < y_test_raw.length(); i = i + 1 {
+      if !y_test_raw[i].is_finite() {
+        return Err(
+          NonFiniteInput("y_test contains non-finite value at " + i.to_string()),
+        )
+      }
+      y_test_scaled.push(y_test_raw[i] * y_total_scale)
+    }
+  }
   let bounds_scaled : Array[(Double, Double)]? = match bounds_raw {
     None => None
     Some(bs) => {
@@ -902,7 +927,7 @@ fn apply_physical_scaling(
   }
   Ok(
     (
-      x_scaled, y_scaled, x_test_scaled, bounds_scaled, alpha_per_sample_scaled,
+      x_scaled, y_scaled, x_test_scaled, y_test_scaled, bounds_scaled, alpha_per_sample_scaled,
       eff_x_scale,
     ),
   )
@@ -914,6 +939,7 @@ fn parse_gp_csv(text : String, encoding : String) -> Result[GpDataset, GpError] 
   let x_raw : Array[Array[Double]] = []
   let y_raw : Array[Double] = []
   let x_test_raw : Array[Array[Double]] = []
+  let y_test_raw : Array[Double] = []
   let mut kernel : Kernel = ProductKernel(ConstantKernel(1.0), Matern52([1.0]))
   let mut alpha = 1.0e-10
   let mut alpha_per_sample_raw : Array[Double]? = None
@@ -1081,6 +1107,15 @@ fn parse_gp_csv(text : String, encoding : String) -> Result[GpDataset, GpError] 
                 }
                 x_test_raw.push(row)
               }
+              "TEST_Y" => {
+                let parts = split_char(val, ',')
+                for p = 0; p < parts.length(); p = p + 1 {
+                  match parse_finite_double(parts[p], line_no) {
+                    Err(e) => return Err(e)
+                    Ok(v) => y_test_raw.push(v)
+                  }
+                }
+              }
               _ =>
                 return Err(
                   ParseError(
@@ -1139,10 +1174,10 @@ fn parse_gp_csv(text : String, encoding : String) -> Result[GpDataset, GpError] 
     return Err(ParseError(1, "CSV dataset contains zero data rows"))
   }
   let y_total_scale = y_unit_scale * y_explicit_scale
-  let (x, y, x_test, bounds, alpha_per_sample, eff_x_scale) = match
+  let (x, y, x_test, y_test, bounds, alpha_per_sample, eff_x_scale) = match
     apply_physical_scaling(
-      x_raw, y_raw, x_test_raw, bounds_raw, alpha_per_sample_raw, x_unit_scale, x_explicit_scale,
-      y_total_scale, 1,
+      x_raw, y_raw, x_test_raw, y_test_raw, bounds_raw, alpha_per_sample_raw, x_unit_scale,
+      x_explicit_scale, y_total_scale, 1,
     ) {
     Err(e) => return Err(e)
     Ok(res) => res
@@ -1154,6 +1189,7 @@ fn parse_gp_csv(text : String, encoding : String) -> Result[GpDataset, GpError] 
     x,
     y,
     x_test,
+    y_test,
     kernel,
     alpha,
     alpha_per_sample,
@@ -1247,6 +1283,7 @@ fn is_allowed_json_field(key : String) -> Bool {
     "x"
     | "y"
     | "x_test"
+    | "y_test"
     | "kernel"
     | "alpha"
     | "alpha_per_sample"
@@ -1304,6 +1341,14 @@ fn parse_gp_json(
       match json_matrix(jt, "x_test") {
         Err(e) => return Err(e)
         Ok(m) => m
+      }
+    None => []
+  }
+  let y_test_raw = match obj.get("y_test") {
+    Some(jyt) =>
+      match json_vector(jyt, "y_test") {
+        Err(e) => return Err(e)
+        Ok(v) => v
       }
     None => []
   }
@@ -1528,10 +1573,10 @@ fn parse_gp_json(
     None => ()
   }
   let y_total_scale = y_unit_scale * y_explicit_scale
-  let (x, y, x_test, bounds, alpha_per_sample, eff_x_scale) = match
+  let (x, y, x_test, y_test, bounds, alpha_per_sample, eff_x_scale) = match
     apply_physical_scaling(
-      x_raw, y_raw, x_test_raw, bounds_raw, alpha_per_sample_raw, x_unit_scale, x_explicit_scale,
-      y_total_scale, 1,
+      x_raw, y_raw, x_test_raw, y_test_raw, bounds_raw, alpha_per_sample_raw, x_unit_scale,
+      x_explicit_scale, y_total_scale, 1,
     ) {
     Err(e) => return Err(e)
     Ok(res) => res
@@ -1543,6 +1588,7 @@ fn parse_gp_json(
     x,
     y,
     x_test,
+    y_test,
     kernel,
     alpha,
     alpha_per_sample,

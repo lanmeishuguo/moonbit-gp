@@ -6,7 +6,7 @@ import {
 }
 
 // Values
-pub const GP_VERSION : String = "0.2.0"
+pub const GP_VERSION : String = "0.2.1"
 
 pub const MAX_INPUT_BYTES : Int32 = 16777216
 
@@ -55,6 +55,8 @@ pub fn dot_product(Double) -> Kernel
 pub fn erfc(Double) -> Double
 
 pub fn erfcx_pos(Double) -> Double
+
+pub fn eval_to_json(GprModel, Array[Array[Double]], Array[Double], GprEvalMetrics) -> String
 
 pub fn evaluate_acquisition(AcquisitionKind, OptDirection, Double, Double, Double) -> Double
 
@@ -278,6 +280,7 @@ pub(all) struct GpDataset {
   x : Array[Array[Double]]
   y : Array[Double]
   x_test : Array[Array[Double]]
+  y_test : Array[Double]
   kernel : Kernel
   alpha : Double
   alpha_per_sample : Array[Double]?
