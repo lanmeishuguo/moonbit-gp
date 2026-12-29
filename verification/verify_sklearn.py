@@ -85,20 +85,23 @@ def align_sklearn_grad(kernel, sk_grad: np.ndarray, mbt_names: list[str]) -> np.
 
 
 def main() -> int:
-    X = np.array([[0.0, 0.2], [0.4, -0.3], [0.8, 0.5], [1.2, -0.1], [1.6, 0.9], [2.0, 0.3]], dtype=np.float64)
+    X2 = np.array([[0.0, 0.2], [0.4, -0.3], [0.8, 0.5], [1.2, -0.1], [1.6, 0.9], [2.0, 0.3]], dtype=np.float64)
+    X2_test = np.array([[0.2, 0.0], [1.0, 0.2], [1.8, 0.6]], dtype=np.float64)
+    # ExpSineSquared (Periodic) is strictly positive-definite on 1D inputs (S^1 embedding)
+    X1 = np.array([[0.0], [0.3], [0.7], [1.1], [1.5], [1.9]], dtype=np.float64)
+    X1_test = np.array([[0.15], [0.95], [1.75]], dtype=np.float64)
     y = np.array([1.2, 0.4, -0.8, -1.5, 0.6, 2.3], dtype=np.float64)
-    X_test = np.array([[0.2, 0.0], [1.0, 0.2], [1.8, 0.6]], dtype=np.float64)
     alpha = 1e-8
 
     cases = [
-        ("Constant(1.5) * RBF(0.8) + White(0.02)", ConstantKernel(1.5) * RBF(0.8) + WhiteKernel(0.02), False),
-        ("Constant(1.2) * RBF(0.5, 1.3) + White(0.01)", ConstantKernel(1.2) * RBF([0.5, 1.3]) + WhiteKernel(0.01), True),
-        ("Constant(1.0) * Matern12(0.9) + White(0.02)", ConstantKernel(1.0) * Matern(0.9, nu=0.5) + WhiteKernel(0.02), False),
-        ("Constant(1.3) * Matern32(0.6, 1.1) + White(0.02)", ConstantKernel(1.3) * Matern([0.6, 1.1], nu=1.5) + WhiteKernel(0.02), True),
-        ("Constant(1.8) * Matern52(0.7, 1.4) + White(0.01)", ConstantKernel(1.8) * Matern([0.7, 1.4], nu=2.5) + WhiteKernel(0.01), False),
-        ("Constant(1.1) * RationalQuadratic(0.9, 1.6) + White(0.02)", ConstantKernel(1.1) * RationalQuadratic(0.9, 1.6) + WhiteKernel(0.02), False),
-        ("Constant(0.9) * Periodic(0.8, 1.7) + White(0.02)", ConstantKernel(0.9) * ExpSineSquared(0.8, 1.7) + WhiteKernel(0.02), False),
-        ("DotProduct(1.1) + White(0.05)", DotProduct(1.1) + WhiteKernel(0.05), False),
+        ("Constant(1.5) * RBF(0.8) + White(0.02)", ConstantKernel(1.5) * RBF(0.8) + WhiteKernel(0.02), False, X2, X2_test),
+        ("Constant(1.2) * RBF(0.5, 1.3) + White(0.01)", ConstantKernel(1.2) * RBF([0.5, 1.3]) + WhiteKernel(0.01), True, X2, X2_test),
+        ("Constant(1.0) * Matern12(0.9) + White(0.02)", ConstantKernel(1.0) * Matern(0.9, nu=0.5) + WhiteKernel(0.02), False, X2, X2_test),
+        ("Constant(1.3) * Matern32(0.6, 1.1) + White(0.02)", ConstantKernel(1.3) * Matern([0.6, 1.1], nu=1.5) + WhiteKernel(0.02), True, X2, X2_test),
+        ("Constant(1.8) * Matern52(0.7, 1.4) + White(0.01)", ConstantKernel(1.8) * Matern([0.7, 1.4], nu=2.5) + WhiteKernel(0.01), False, X2, X2_test),
+        ("Constant(1.1) * RationalQuadratic(0.9, 1.6) + White(0.02)", ConstantKernel(1.1) * RationalQuadratic(0.9, 1.6) + WhiteKernel(0.02), False, X2, X2_test),
+        ("Constant(0.9) * Periodic(0.8, 1.7) + White(0.02)", ConstantKernel(0.9) * ExpSineSquared(0.8, 1.7) + WhiteKernel(0.02), False, X1, X1_test),
+        ("DotProduct(1.1) + White(0.05)", DotProduct(1.1) + WhiteKernel(0.05), False, X2, X2_test),
     ]
 
     max_lml_err = 0.0
@@ -106,20 +109,20 @@ def main() -> int:
     max_pred_err = 0.0
     max_cov_err = 0.0
 
-    for spec, sk_kernel, norm_y in cases:
+    for spec, sk_kernel, norm_y, X_case, X_test_case in cases:
         payload = json.dumps({
             "kernel": spec,
             "alpha": alpha,
             "normalize_y": norm_y,
-            "x": X.tolist(),
+            "x": X_case.tolist(),
             "y": y.tolist(),
-            "x_test": X_test.tolist(),
+            "x_test": X_test_case.tolist(),
         }).encode("utf-8")
 
         gpr = GaussianProcessRegressor(kernel=sk_kernel, alpha=alpha, optimizer=None, normalize_y=norm_y)
-        gpr.fit(X, y)
+        gpr.fit(X_case, y)
         sk_lml, sk_grad = gpr.log_marginal_likelihood(gpr.kernel_.theta, eval_gradient=True)
-        sk_mean, sk_cov = gpr.predict(X_test, return_cov=True)
+        sk_mean, sk_cov = gpr.predict(X_test_case, return_cov=True)
 
         mbt_lml = run_cli_json(["lml", "--stdin"], payload)
         mbt_pred = run_cli_json(["predict", "--stdin", "--no-opt", "--cov"], payload)
