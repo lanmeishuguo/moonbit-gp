@@ -82,7 +82,7 @@ where $r = \sqrt{\sum_{d=1}^D ((x_d - x'_d)/\ell_d)^2}$.
 
 ## Quickstart & Local Integration
 
-> **Published on `mooncakes.io`**: [`lanmeishuguo/gp@0.1.0`](https://mooncakes.io/docs/lanmeishuguo/gp) — install with `moon add lanmeishuguo/gp@0.1.0` (or consume locally via a MoonBit 1.0 `moon.work` workspace as in [examples/public_consumer/](./examples/public_consumer/)). Verified on GitHub Actions CI ([Run `52532436124`](https://github.com/lanmeishuguo/moonbit-gp/actions/runs/52532436124)).
+> **Published on `mooncakes.io`**: [`lanmeishuguo/gp@0.2.0`](https://mooncakes.io/docs/lanmeishuguo/gp) — install with `moon add lanmeishuguo/gp@0.2.0` (verified live across `js`, `wasm-gc`, and `native`, or consume locally via a MoonBit 1.0 `moon.work` workspace as in [examples/public_consumer/](./examples/public_consumer/)). Verified on GitHub Actions CI ([Run `52535933770`](https://github.com/lanmeishuguo/moonbit-gp/actions/runs/52535933770)).
 
 ### 1. Build, Format Check & Run All 90 Tests Across 3 Backends
 
@@ -175,14 +175,14 @@ Full raw logs and error tables are documented in [VALIDATION.md](./VALIDATION.md
 
 | Verification Check | Reference Engine | Measured Max Error | Status |
 |---|---|---|---|
-| 14 kernel & composite Gram + analytical $\partial K/\partial\log\theta$ | Independent NumPy | **`8.882e-16`** | PASS |
+| 15 kernel & composite Gram + analytical $\partial K/\partial\log\theta$ (incl. `ExpKernel`) | Independent NumPy | **`8.882e-16`** | PASS |
 | Cholesky LML, analytical $\nabla\text{LML}$, posterior $\mu/\sigma/\Sigma_*$, exact LOOCV | Independent SciPy (`cho_factor`/`cho_solve`) | **`2.501e-12`** | PASS |
 | `EI`, `LogEI` (incl. deep tail $z=-30$), `UCB`, `PI` acquisitions | Independent `scipy.stats.norm` | **`2.842e-13`** | PASS |
 | 3-backend cross-parity (`js` vs `wasm-gc` vs `native`, 18 metrics) | `cmd/audit_suite` Release | **`0.000e+00`** | PASS |
-| Physical unit-scaling invariance (`m/v` vs `mm/mv` twin) | `examples/forrester_1d*.csv` | **`2.842e-13`** | PASS |
+| Physical unit-scaling invariance (`m/v` vs `mm/mv`, incl. heteroscedastic `y_scale^2`) | `examples/forrester_1d*.csv` + unit tests | **`2.842e-13`** | PASS |
 | Encoding invariance (UTF-8 vs UTF-16 LE BOM twin) | `examples/forrester_1d_utf16le.csv` | **`0.000e+00`** | PASS |
-| P0-5 tamper-detection negative controls (Cholesky, $\alpha$, LML, grad, BO, NaN) | `audit_gp` / `audit_bo` | **6 / 6 caught** | PASS |
-| `scikit-learn` `GaussianProcessRegressor` cross-verifier (8 kernel families) | `verification/verify_sklearn.py` (Ubuntu CI Run `52532436124`) | LML **`4.121e-13`**, grad **`8.527e-13`**, mean **`1.421e-14`**, cov **`6.661e-16`** | PASS |
+| P0-5 tamper-detection negative controls (Cholesky, $\alpha$, LML, grad, BO, NaN, `alpha_per_sample`) | `audit_gp` / `audit_bo` | **7 / 7 caught** | PASS |
+| `scikit-learn` cross-verifier (10 kernel/heteroscedastic cases + real NOAA Mauna Loa CO₂) | `verification/verify_sklearn.py` (Ubuntu CI Run `52535933770`) | LML **`1.940e-12`**, grad **`2.690e-11`**, mean **`1.251e-12`**, cov **`9.537e-12`** | PASS |
 
 ### Closed-Loop Bayesian Optimization (`bo-bench`, `n_init=6`, `n_iter=12`, `LogEI(0.01)`)
 
@@ -197,9 +197,9 @@ Full raw logs and error tables are documented in [VALIDATION.md](./VALIDATION.md
 
 | Target | Median Time (5 runs) | Min / Max | Release Artifact Size |
 |---|---:|---:|---:|
-| `js` (Node v24.18.0) | `128.56 ms` | `121.72` / `135.76 ms` | `748,359 B` |
-| `wasm-gc` (`moonrun`) | **`61.09 ms`** | `59.38` / `65.06 ms` | **`211,588 B`** |
-| `native` (compiled binary) | **`32.03 ms`** | `28.98` / `35.72 ms` | `477,184 B` |
+| `js` (Node v24.18.0) | `118.28 ms` | `116.84` / `123.52 ms` | `789,385 B` |
+| `wasm-gc` (`moonrun`) | **`58.29 ms`** | `57.03` / `59.87 ms` | **`218,383 B`** |
+| `native` (compiled binary) | **`27.36 ms`** | `26.90` / `27.47 ms` | `493,568 B` |
 
 ---
 
@@ -227,7 +227,7 @@ Full raw logs and error tables are documented in [VALIDATION.md](./VALIDATION.md
 
 ## Out-of-Spec Non-Goals
 
-To keep core dense Cholesky GPR and Bayesian Optimization mathematically complete, deterministic, and zero-dependency across Wasm-GC, JS, and Native, the following separate extensions are explicitly out of scope for v0.1.0:
+To keep core dense Cholesky GPR and Bayesian Optimization mathematically complete, deterministic, and zero-dependency across Wasm-GC, JS, and Native, the following separate extensions are explicitly out of scope for v0.2.0:
 
 - Sparse / inducing-point variational GPs (SVGP / FITC / KISS-GP) and GPU-batched multi-task kernels for $N > 10^4$ datasets;
 - Non-Gaussian classification likelihoods (Laplace / EP / MCMC) and deep kernel learning (neural feature extractors);

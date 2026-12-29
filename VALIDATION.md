@@ -32,7 +32,7 @@ All measurements below were executed cleanly on `moonc v1.0.0-rc3+59b6157b9` (`m
 | Kernel Gram $K(X,X)$ & analytical $\partial K/\partial\log\theta_p$ | All 9 primitive kernels (iso + ARD) + `ExpKernel` polynomial (`DotProduct^2`) + 8-param composite (15 cases) | **`8.882e-16`** | `1.0e-12` | PASS |
 | Cholesky LML, analytical $\nabla_{\log\theta}\text{LML}$, posterior $\mu_*/\sigma_*/\Sigma_*$, exact LOOCV | `examples/forrester_1d.csv` vs `scipy.linalg.cho_factor` / `cho_solve` | **`2.501e-12`** | `1.0e-11` | PASS |
 | Bayesian Optimization acquisitions (`EI`, `LogEI`, `LogEI` deep tail $z=-30$, `UCB`, `PI`) | vs `scipy.stats.norm` & asymptotic tail expansion | **`2.842e-13`** | `1.0e-11` | PASS |
-| Upstream `scikit-learn` cross-verifier (`verification/verify_sklearn.py`) | 8 kernel families (`normalize_y=False/True`) + Forrester L-BFGS-B LML parity (Ubuntu CI Run `52532436124`) | LML **`4.121e-13`**, grad **`8.527e-13`**, mean **`1.421e-14`**, cov **`6.661e-16`**, opt eval **`0.000e+00`** | `1.0e-11` | PASS |
+| Upstream `scikit-learn` cross-verifier (`verification/verify_sklearn.py`) | 10 kernel/heteroscedastic cases (`Exponentiation`, `alpha_per_sample`, `normalize_y=False/True`) + Forrester L-BFGS-B + real 60×60 NOAA Mauna Loa CO₂ (Ubuntu CI Run `52535933770`) | LML **`1.940e-12`**, grad **`2.690e-11`**, mean **`1.251e-12`**, cov **`9.537e-12`**, opt eval **`0.000e+00`** | `1.0e-10` | PASS |
 
 ---
 
@@ -104,9 +104,9 @@ Workload: `cmd/audit_suite` Release binary (executes SI/mm/UTF-16 byte parsing, 
 
 | Backend | Median (5 runs) | Min | Max | Artifact Size | Relative Speedup vs JS |
 |---|---:|---:|---:|---:|---:|
-| `js` (Node v24.18.0) | `128.56 ms` | `121.72 ms` | `135.76 ms` | `748,359 B` | `1.00×` |
-| `wasm-gc` (`moonrun`) | **`61.09 ms`** | `59.38 ms` | `65.06 ms` | **`211,588 B`** | **`2.10×`** |
-| `native` (native exe) | **`32.03 ms`** | `28.98 ms` | `35.72 ms` | `477,184 B` | **`4.01×`** |
+| `js` (Node v24.18.0) | `118.28 ms` | `116.84 ms` | `123.52 ms` | `789,385 B` | `1.00×` |
+| `wasm-gc` (`moonrun`) | **`58.29 ms`** | `57.03 ms` | `59.87 ms` | **`218,383 B`** | **`2.03×`** |
+| `native` (native exe) | **`27.36 ms`** | `26.90 ms` | `27.47 ms` | `493,568 B` | **`4.32×`** |
 
 ---
 

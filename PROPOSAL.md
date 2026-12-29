@@ -4,8 +4,8 @@
 - 项目名称：moonbit-gp：MoonBit 高斯过程回归与贝叶斯优化基础库（`lanmeishuguo/gp`）
 - 参赛者：lanmeishuguo
 - 联系方式：2176177580@qq.com
-- GitHub 仓库链接：https://github.com/lanmeishuguo/moonbit-gp（18 个有效 commits）
-- Mooncakes 发布页：https://mooncakes.io/docs/lanmeishuguo/gp （已发布 `lanmeishuguo/gp@0.1.0`，支持 `moon add lanmeishuguo/gp@0.1.0`；GitHub Actions CI Run `52532436124` 通过，含直连 `scikit-learn` 8 类核校验误差 `4.121e-13`）
+- GitHub 仓库链接：https://github.com/lanmeishuguo/moonbit-gp（21 个有效 commits）
+- Mooncakes 发布页：https://mooncakes.io/docs/lanmeishuguo/gp （已发布 `lanmeishuguo/gp@0.2.0`，实测全新外部工程 `moon add lanmeishuguo/gp@0.2.0` 三后端编译运行通过；GitHub Actions CI Run `52535933770` 通过，含直连 `scikit-learn` 10 组核/异方差用例及真实 NOAA CO₂ 校验误差 `1.940e-12`）
 - 项目方向：MoonBit 科学计算基础库 / 概率代理模型与贝叶斯优化基础设施
 - 是否为移植项目：是（参考 `scikit-learn` `sklearn.gaussian_process` 洁净室实现）
 
@@ -22,13 +22,13 @@
 3. **下游 MoonBit 应用集成**：科学计算与调参库调用 `kernel_matrix_and_grad`、`gpr_fit`、`bo_suggest_next` 与 `bo_optimize`，低预算完成黑盒寻优。
 
 ## 核心功能范围
-- 9 类核函数（各向同性/ARD `RBF`、`Matern12`/`32`/`52`，`RationalQuadratic`、`Periodic`、`DotProduct`、`ConstantKernel`、`WhiteKernel`）及 `SumKernel`/`ProductKernel` 与解析梯度（`kernel_matrix_and_grad`）；
-- 自适应 jitter Cholesky、`gpr_log_marginal_likelihood`、多起点 L-BFGS-B（`gpr_fit`）、含协方差 `gpr_predict`、后验采样 `gpr_sample_posterior` 与闭式 `gpr_loocv`；
+- 9 类核函数（各向同性/ARD `RBF`、`Matern12`/`32`/`52`，`RationalQuadratic`、`Periodic`、`DotProduct`、`ConstantKernel`、`WhiteKernel`）及 `SumKernel`/`ProductKernel`/`ExpKernel`（`^`/`**` 多项式核）与解析梯度（`kernel_matrix_and_grad`）；
+- 自适应 jitter Cholesky、标量与异方差逐样本噪声 `alpha_per_sample`、`gpr_log_marginal_likelihood`、多起点 L-BFGS-B（支持 `lo == hi` 固定超参，`gpr_fit`）、含协方差 `gpr_predict`、先验/后验采样 `gpr_sample_prior`/`gpr_sample_posterior`、留出校准评估 `gpr_evaluate`（RMSE/MAE/R²/NLPD/95% 覆盖率）、在线增量更新 `gpr_update` 与闭式 `gpr_loocv`；
 - 贝叶斯优化 `bo_suggest_next`、`bo_suggest_batch`（Kriging Believer `q-EI`）与 `bo_optimize`，支持 `EI`/无下溢 `LogEI`/`UCB`/`PI`/`Thompson` 与 Forrester/Branin/Himmelblau/Hartmann-3D 基准；
-- 失败关闭解析器 `parse_gp_bytes`/`parse_kernel`：纯 MoonBit 解码 UTF-8/UTF-16 BOM（16 MiB 上限），换算 `# X_UNIT:`/`# Y_UNIT:`/`# X_SCALE:` 并拒绝非法编码与未知语义指令；
-- 独立审计 `audit_gp`/`audit_bo`（6 项 P0-5 篡改对照）、离线 `render_gp_svg`/`render_gp_html`、4 个 `cmd/`、CJS 库 `js/` 与 10 子命令 `tools/gp.cjs`；
-- 79 个三后端测试（含 `README.mbt.md` 6 个 `mbt check`）、34 项 CLI 测试、`examples/public_consumer`、9 项打包变异门禁、离线预言机 `verification/verify_oracle.py` 与 `verification/verify_sklearn.py`；
-- 规范外非目标：v0.1.0 不含稀疏变分 GP、非高斯分类似然、深度核及多目标 qEHVI；详见 `VALIDATION.md` 与 `SOURCES.md`。
+- 失败关闭解析器 `parse_gp_bytes`/`parse_kernel`：纯 MoonBit 解码 UTF-8/UTF-16 BOM（16 MiB 上限），换算 `# X_UNIT:`/`# Y_UNIT:`/`# X_SCALE:` 及异方差噪声方差平方缩放（`y_scale^2`），并拒绝非法编码、未知 CSV 语义指令与未知 JSON 字段；
+- 独立审计 `audit_gp`/`audit_bo`（7 项 P0-5 篡改对照，含异方差噪声篡改）、离线 `render_gp_svg`/`render_gp_html`、4 个 `cmd/`、CJS 库 `js/` 与 10 子命令 `tools/gp.cjs`；
+- 真实公有领域科学算例 `examples/noaa_mauna_loa_co2.csv`（NOAA GML 17 U.S.C. § 105，2016–2025 真实月均 CO₂ 与实测不确定度方差训练，2026 年 6 个真实观测全部落入 95% 置信带）、90 个三后端测试（含 `README.mbt.md` 8 个 `mbt check`）、38 项 CLI 测试、`examples/public_consumer`、9 项打包变异门禁、离线预言机 `verification/verify_oracle.py` 与 `verification/verify_sklearn.py`；
+- 规范外非目标：v0.2.0 不含稀疏变分 GP、非高斯分类似然、深度核及多目标 qEHVI；详见 `VALIDATION.md` 与 `SOURCES.md`。
 
 ## 移植或参考说明
 - 原项目：scikit-learn（`sklearn.gaussian_process`），https://github.com/scikit-learn/scikit-learn ，原许可证 BSD-3-Clause
