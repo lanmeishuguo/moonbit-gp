@@ -27,7 +27,7 @@ The following classic open-literature optimization test functions are mathematic
 
 ## Tier 3 — Offline Independent Verification Engines (Never Packaged or Linked)
 
-External scientific Python libraries are used **exclusively offline** in `verification/` and GitHub Actions CI as independent numerical oracles. None of their code or data is bundled into `moonport/gp`:
+External scientific Python libraries are used **exclusively offline** in `verification/` and GitHub Actions CI as independent numerical oracles. None of their code or data is bundled into `lanmeishuguo/gp`:
 
 | Tool | License | Role in `verification/` |
 |---|---|---|

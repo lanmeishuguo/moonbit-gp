@@ -1,5 +1,5 @@
 import {
-  "moonport/gp",
+  "lanmeishuguo/gp",
 }
 
 pkgtype(kind: "executable")

@@ -1,5 +1,5 @@
 import {
-  "moonport/gp",
+  "lanmeishuguo/gp",
 }
 
 supported_targets = "js"

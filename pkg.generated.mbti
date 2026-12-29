@@ -1,5 +1,5 @@
 // Generated file, DON'T EDIT IT
-package "moonport/gp"
+package "lanmeishuguo/gp"
 
 import {
   "moonbitlang/core/debug",

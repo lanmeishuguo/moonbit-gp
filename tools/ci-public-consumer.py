@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Compile and run standalone `examples/public_consumer` against `moonport/gp` across js, wasm-gc, and native."""
+"""Compile and run standalone `examples/public_consumer` against `lanmeishuguo/gp` across js, wasm-gc, and native."""
 
 from __future__ import annotations
 

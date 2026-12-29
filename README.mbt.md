@@ -1,4 +1,4 @@
-# `moonport/gp` (`moonbit-gp`) — Executable API Examples
+# `lanmeishuguo/gp` (`moonbit-gp`) — Executable API Examples
 
 This file contains executable MoonBit `mbt check` doc-tests verified on every `moon test` run across `js`, `wasm-gc`, and `native` with `--deny-warn`. For complete architecture, accuracy tables, CLI reference, and benchmarks, see [README.md](./README.md) and [VALIDATION.md](./VALIDATION.md).
 

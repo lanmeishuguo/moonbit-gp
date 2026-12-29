@@ -1,4 +1,4 @@
-# `moonbit-gp` (`moonport/gp`)
+# `moonbit-gp` (`lanmeishuguo/gp`)
 
 [![License](https://img.shields.io/badge/license-Apache--2.0-blue.svg)](./LICENSE)
 [![MoonBit](https://img.shields.io/badge/moonc-%E2%89%A51.0.0--rc3-purple.svg)](./moon.mod)
@@ -81,7 +81,7 @@ where $r = \sqrt{\sum_{d=1}^D ((x_d - x'_d)/\ell_d)^2}$.
 
 ## Quickstart & Local Integration
 
-> **Publication status**: `moonport/gp@0.1.0` is currently in pre-review / pre-publication stage under placeholder namespace `moonport/gp`. Until live publication on `mooncakes.io`, consume it locally from this repository via a MoonBit 1.0 `moon.work` workspace (see [examples/public_consumer/](./examples/public_consumer/)).
+> **Publication status**: `lanmeishuguo/gp@0.1.0` is prepared for `mooncakes.io` publication under namespace `lanmeishuguo/gp`. Until live publication completes, consume it locally from this repository via a MoonBit 1.0 `moon.work` workspace (see [examples/public_consumer/](./examples/public_consumer/)).
 
 ### 1. Build, Format Check & Run All 79 Tests Across 3 Backends
 

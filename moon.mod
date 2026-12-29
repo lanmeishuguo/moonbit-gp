@@ -1,10 +1,10 @@
-name = "moonport/gp"
+name = "lanmeishuguo/gp"
 
 version = "0.1.0"
 
 readme = "README.mbt.md"
 
-repository = "https://github.com/moonport/moonbit-gp"
+repository = "https://github.com/lanmeishuguo/moonbit-gp"
 
 license = "Apache-2.0"
 

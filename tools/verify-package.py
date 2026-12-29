@@ -73,8 +73,8 @@ def verify_zip(zip_path: Path) -> list[str]:
 
             if "moon.mod" in norm_map:
                 mod_txt = zf.read(norm_map["moon.mod"]).decode("utf-8", errors="replace")
-                if 'name = "moonport/gp"' not in mod_txt:
-                    errors.append("moon.mod missing expected name = \"moonport/gp\"")
+                if 'name = "lanmeishuguo/gp"' not in mod_txt:
+                    errors.append("moon.mod missing expected name = \"lanmeishuguo/gp\"")
                 if 'license = "Apache-2.0"' not in mod_txt:
                     errors.append("moon.mod missing expected license = \"Apache-2.0\"")
     except zipfile.BadZipFile as exc:

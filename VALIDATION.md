@@ -1,4 +1,4 @@
-# Validation & Numerical Verification Report (`moonbit-gp` / `moonport/gp@0.1.0`)
+# Validation & Numerical Verification Report (`moonbit-gp` / `lanmeishuguo/gp@0.1.0`)
 
 All measurements below were executed cleanly on `moonc v1.0.0-rc3+59b6157b9` (`moon 0.1.20261218`), Node.js `v24.18.0`, Python `3.13.9`, NumPy `2.5.1`, and SciPy `1.18.1` on Windows x64.
 

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Independent Python 3 + NumPy/SciPy numerical oracle for `moonbit-gp` (`moonport/gp`).
+"""Independent Python 3 + NumPy/SciPy numerical oracle for `moonbit-gp` (`lanmeishuguo/gp`).
 
 Verifies:
   1. Verbatim OSI Apache-2.0 LICENSE SHA-256 (cfc7749b...)

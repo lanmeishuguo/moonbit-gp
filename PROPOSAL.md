@@ -1,10 +1,10 @@
 # moonbit-gp 项目申报书
 
 ## 基本信息
-- 项目名称：moonbit-gp：MoonBit 高斯过程回归与贝叶斯优化基础库（`moonport/gp`）
-- 参赛者：moonport
-- 联系方式：moonport@users.noreply.github.com
-- GitHub 仓库链接：https://github.com/moonport/moonbit-gp（12 个有效 commits）
+- 项目名称：moonbit-gp：MoonBit 高斯过程回归与贝叶斯优化基础库（`lanmeishuguo/gp`）
+- 参赛者：lanmeishuguo
+- 联系方式：2176177580@qq.com
+- GitHub 仓库链接：https://github.com/lanmeishuguo/moonbit-gp（13 个有效 commits）
 - 项目方向：MoonBit 科学计算基础库 / 概率代理模型与贝叶斯优化基础设施
 - 是否为移植项目：是（参考 `scikit-learn` `sklearn.gaussian_process` 洁净室实现）
 

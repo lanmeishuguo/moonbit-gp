@@ -1,5 +1,5 @@
 ///|
-/// Package semantic version for `moonport/gp`.
+/// Package semantic version for `lanmeishuguo/gp`.
 pub const GP_VERSION : String = "0.1.0"
 
 ///|
