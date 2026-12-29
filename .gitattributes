@@ -1,0 +1,10 @@
+LICENSE text eol=lf
+*.mbt text eol=lf
+*.mbti text eol=lf
+*.mod text eol=lf
+*.pkg text eol=lf
+*.py text eol=lf
+*.cjs text eol=lf
+*.yml text eol=lf
+*.md text eol=lf
+examples/forrester_1d_utf16le.csv binary

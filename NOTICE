@@ -1,0 +1,34 @@
+moonbit-gp (moonport/gp)
+Copyright 2026 moonport contributors
+
+This product is licensed under the Apache License, Version 2.0 (see LICENSE).
+
+--------------------------------------------------------------------------------
+Upstream Design Reference & Clean-Room Attribution
+--------------------------------------------------------------------------------
+
+This library is an independent clean-room MoonBit implementation inspired by
+the public mathematical specifications and API design of:
+
+1. scikit-learn (sklearn.gaussian_process: GaussianProcessRegressor and kernels)
+   - Upstream URL: https://github.com/scikit-learn/scikit-learn
+   - Upstream Copyright: Copyright (c) 2007-2026 The scikit-learn developers.
+   - Upstream License: BSD-3-Clause
+   - Note: No source code, Cython modules, or test files from scikit-learn are
+     copied into this repository. All algorithms (composable kernels, analytical
+     log-hyperparameter gradients, Cholesky marginal likelihood, projected
+     L-BFGS-B optimization, closed-form LOOCV, and Bayesian optimization
+     acquisitions) are authored from first principles in pure MoonBit.
+     scikit-learn is referenced strictly offline in `verification/verify_sklearn.py`
+     for independent cross-verification in CI.
+
+2. Mathematical Literature References (Public-Domain Formulas, No Copied Code)
+   - C. E. Rasmussen & C. K. I. Williams (2006), "Gaussian Processes for Machine
+     Learning", MIT Press — Algorithm 2.1 (Cholesky GP inference), Section 5.4
+     (marginal likelihood gradients), Equation 5.12 (exact closed-form LOOCV).
+   - S. Ament, S. Daulton, D. Eriksson, M. Balandat, E. Bakshy (2023),
+     "Unexpected Improvements to Expected Improvement for Bayesian Optimization",
+     NeurIPS 2023 — numerically stable Log-EI formulation (implemented cleanly via
+     exact Mills-ratio continued fraction without copied code or lookup tables).
+   - D. Ginsbourger, R. Le Riche, L. Carraro (2010), "Kriging Is Well-Suited to
+     Parallelize Optimization" — Kriging Believer heuristic for batch q-EI.
