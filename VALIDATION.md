@@ -1,4 +1,4 @@
-# Validation & Numerical Verification Report (`moonbit-gp` / `lanmeishuguo/gp@0.2.0`)
+# Validation & Numerical Verification Report (`moonbit-gp` / `lanmeishuguo/gp@0.2.1`)
 
 All measurements below were executed cleanly on `moonc v1.0.0-rc3+59b6157b9` (`moon 0.1.20261218`), Node.js `v24.18.0`, Python `3.13.9`, NumPy `2.5.1`, and SciPy `1.18.1` on Windows x64.
 
@@ -12,13 +12,13 @@ All measurements below were executed cleanly on `moonc v1.0.0-rc3+59b6157b9` (`m
 | Formatting | `moon fmt --check` | **PASS** (0 diffs) |
 | Frozen `.mbti` snapshot | `moon info --target wasm-gc` + `git diff -- '*.mbti'` | **PASS** (`// Generated file, DON'T EDIT IT`) |
 | Multi-target type check | `moon check --target all --deny-warn` | **PASS** (0 warnings, 0 errors) |
-| Unit + Doc tests (`js`) | `moon test --target js --deny-warn` | **PASS** (`90 / 90`, incl. 8 `README.mbt.md` `mbt check`) |
-| Unit + Doc tests (`wasm-gc`) | `moon test --target wasm-gc --deny-warn` | **PASS** (`90 / 90`, incl. 8 `README.mbt.md` `mbt check`) |
-| Unit + Doc tests (`native`) | `moon test --target native --deny-warn` | **PASS** (`90 / 90`, incl. 8 `README.mbt.md` `mbt check`) |
+| Unit + Doc tests (`js`) | `moon test --target js --deny-warn` | **PASS** (`92 / 92`, incl. 8 `README.mbt.md` `mbt check`) |
+| Unit + Doc tests (`wasm-gc`) | `moon test --target wasm-gc --deny-warn` | **PASS** (`92 / 92`, incl. 8 `README.mbt.md` `mbt check`) |
+| Unit + Doc tests (`native`) | `moon test --target native --deny-warn` | **PASS** (`92 / 92`, incl. 8 `README.mbt.md` `mbt check`) |
 | Static safety scan | Non-test `*.mbt` grep for `.unwrap(`, `panic(`, `abort(`, `todo(`, `Err(_) => ()`, `_ => ()` | **PASS** (`0` violations) |
 | Verbatim OSI `LICENSE` | `verify_osi_license.py --strict-lf` | **PASS** (`11,358 B`, LF, SHA-256 `cfc7749b96f63bd31c3c42b5c471bf756814053e847c10f3eb003417bc523d30`) |
 | Package & mutant gate | `python tools/ci-package.py` | **PASS** (real zip valid + **9 / 9** adversarial mutants rejected) |
-| CLI contract tests | `python tools/ci-consumers.py` | **PASS** (**38 / 38** subprocess tests across all exit codes `0`/`2`/`3`) |
+| CLI contract tests | `python tools/ci-consumers.py` | **PASS** (**40 / 40** subprocess tests across all exit codes `0`/`2`/`3`) |
 | Public consumer | `python tools/ci-public-consumer.py` | **PASS** (`js`, `wasm-gc`, `native` bit-for-bit identical) |
 
 ---
@@ -32,7 +32,7 @@ All measurements below were executed cleanly on `moonc v1.0.0-rc3+59b6157b9` (`m
 | Kernel Gram $K(X,X)$ & analytical $\partial K/\partial\log\theta_p$ | All 9 primitive kernels (iso + ARD) + `ExpKernel` polynomial (`DotProduct^2`) + 8-param composite (15 cases) | **`8.882e-16`** | `1.0e-12` | PASS |
 | Cholesky LML, analytical $\nabla_{\log\theta}\text{LML}$, posterior $\mu_*/\sigma_*/\Sigma_*$, exact LOOCV | `examples/forrester_1d.csv` vs `scipy.linalg.cho_factor` / `cho_solve` | **`2.501e-12`** | `1.0e-11` | PASS |
 | Bayesian Optimization acquisitions (`EI`, `LogEI`, `LogEI` deep tail $z=-30$, `UCB`, `PI`) | vs `scipy.stats.norm` & asymptotic tail expansion | **`2.842e-13`** | `1.0e-11` | PASS |
-| Upstream `scikit-learn` cross-verifier (`verification/verify_sklearn.py`) | 10 kernel/heteroscedastic cases (`Exponentiation`, `alpha_per_sample`, `normalize_y=False/True`) + Forrester L-BFGS-B + real 60×60 NOAA Mauna Loa CO₂ (Ubuntu CI Run `52535933770`) | LML **`1.940e-12`**, grad **`2.690e-11`**, mean **`1.251e-12`**, cov **`9.537e-12`**, opt eval **`0.000e+00`** | `1.0e-10` | PASS |
+| Upstream `scikit-learn` cross-verifier (`verification/verify_sklearn.py`) | 10 kernel/heteroscedastic cases (`Exponentiation`, `alpha_per_sample`, `normalize_y=False/True`) + Forrester L-BFGS-B + real 60×60 NOAA Mauna Loa CO₂ (Ubuntu CI Run `52559375674`) | LML **`1.727e-12`**, grad **`1.580e-11`**, mean **`9.663e-13`**, cov **`4.768e-12`**, $R^2$ **`7.327e-15`**, opt eval **`0.000e+00`** | `1.0e-10` | PASS |
 
 ---
 
