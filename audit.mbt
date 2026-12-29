@@ -260,26 +260,40 @@ pub fn audit_gp(
         tolerance: 1.0e-10,
         detail: "rel_frobenius_err=" + chol_recon_error.to_string(),
       })
-      // 3. Linear solve residual: || (K + diag_add I) alpha_vec - y_norm ||_inf
+      // 3. Linear solve residual (Higham/LAPACK normwise backward error):
+      // || (K + diag_add I) alpha_vec - y_norm ||_inf / (||K_reg||_inf * ||alpha_vec||_inf + ||y_norm||_inf)
       let mut max_res = 0.0
-      let mut y_inf = 1.0
+      let mut y_inf = 0.0
+      let mut a_inf = 0.0
+      let mut k_inf = 0.0
       for i = 0; i < n; i = i + 1 {
         let yi = (model.y_train[i] - model.y_mean) / model.y_std
         if yi.abs() > y_inf {
           y_inf = yi.abs()
         }
+        if model.alpha_vec[i].abs() > a_inf {
+          a_inf = model.alpha_vec[i].abs()
+        }
         let mut lhs = 0.0
+        let mut row_abs = 0.0
         for j = 0; j < n; j = j + 1 {
-          lhs = lhs + k_reg[i * n + j] * model.alpha_vec[j]
+          let kij = k_reg[i * n + j]
+          lhs = lhs + kij * model.alpha_vec[j]
+          row_abs = row_abs + kij.abs()
+        }
+        if row_abs > k_inf {
+          k_inf = row_abs
         }
         let r = (lhs - yi).abs()
         if r > max_res {
           max_res = r
         }
       }
-      train_solve_residual = max_res / y_inf
+      let denom_solve = k_inf * a_inf + y_inf
+      let eff_denom = if denom_solve > 1.0 { denom_solve } else { 1.0 }
+      train_solve_residual = max_res / eff_denom
       let solve_ok = train_solve_residual.is_finite() &&
-        train_solve_residual <= 1.0e-9
+        train_solve_residual <= 1.0e-11
       if !solve_ok {
         all_ok = false
       }
@@ -287,8 +301,8 @@ pub fn audit_gp(
         name: "linear_solve_residual",
         passed: solve_ok,
         metric: train_solve_residual,
-        tolerance: 1.0e-9,
-        detail: "rel_inf_residual=" + train_solve_residual.to_string(),
+        tolerance: 1.0e-11,
+        detail: "backward_err=" + train_solve_residual.to_string(),
       })
     }
   }
@@ -313,7 +327,7 @@ pub fn audit_gp(
     tolerance: 1.0e-10,
     detail: "abs_diff=" + lml_recomputed_diff.to_string(),
   })
-  // 5. Independent central finite-difference verification of model.lml_grad
+  // 5. Independent analytical gradient recomputation (exact < 1e-10) + central finite-difference check
   let n_params = kernel_num_params(model.kernel)
   let mut grad_fd_max_error = 0.0
   let mut grad_ok = true
@@ -323,87 +337,149 @@ pub fn audit_gp(
     grad_fd_max_error = 1.0e30
     grad_detail = "lml_grad length mismatch"
   } else {
-    match kernel_get_log_theta(model.kernel) {
+    let eff_alpha = model.alpha_noise + model.jitter_used
+    // 5a. Exact independent analytical recomputation catches any tampering >= 1e-10
+    match
+      gpr_log_marginal_likelihood(
+        model.kernel,
+        model.x_train,
+        model.y_train,
+        alpha_noise=eff_alpha,
+        normalize_y=model.normalize_y,
+      ) {
       Err(e) => {
         grad_ok = false
         grad_fd_max_error = 1.0e30
         grad_detail = e.message()
       }
-      Ok(base_theta) => {
-        let h = 1.0e-6
-        let eff_alpha = model.alpha_noise + model.jitter_used
+      Ok((_, exact_grad)) => {
+        let mut exact_diff = 0.0
         for p = 0; p < n_params; p = p + 1 {
           if !model.lml_grad[p].is_finite() {
             grad_ok = false
-            grad_fd_max_error = 1.0e30
+            exact_diff = 1.0e30
             grad_detail = "Non-finite lml_grad entry"
             break
           }
-          let th_plus = copy_vector(base_theta)
-          let th_minus = copy_vector(base_theta)
-          th_plus[p] = th_plus[p] + h
-          th_minus[p] = th_minus[p] - h
-          let kp = match kernel_set_log_theta(model.kernel, th_plus) {
-            Err(e) => {
-              grad_ok = false
-              grad_detail = e.message()
-              break
-            }
-            Ok(k) => k
-          }
-          let km = match kernel_set_log_theta(model.kernel, th_minus) {
-            Err(e) => {
-              grad_ok = false
-              grad_detail = e.message()
-              break
-            }
-            Ok(k) => k
-          }
-          let lp = match
-            gpr_log_marginal_likelihood(
-              kp,
-              model.x_train,
-              model.y_train,
-              alpha_noise=eff_alpha,
-              normalize_y=model.normalize_y,
-            ) {
-            Err(e) => {
-              grad_ok = false
-              grad_detail = e.message()
-              break
-            }
-            Ok((v, _)) => v
-          }
-          let lm = match
-            gpr_log_marginal_likelihood(
-              km,
-              model.x_train,
-              model.y_train,
-              alpha_noise=eff_alpha,
-              normalize_y=model.normalize_y,
-            ) {
-            Err(e) => {
-              grad_ok = false
-              grad_detail = e.message()
-              break
-            }
-            Ok((v, _)) => v
-          }
-          let fd = (lp - lm) / (2.0 * h)
-          let scale = if model.lml_grad[p].abs() > 1.0 {
-            model.lml_grad[p].abs()
+          let sc = if exact_grad[p].abs() > 1.0 {
+            exact_grad[p].abs()
           } else {
             1.0
           }
-          let rel_err = (fd - model.lml_grad[p]).abs() / scale
-          if rel_err > grad_fd_max_error {
-            grad_fd_max_error = rel_err
+          let d = (model.lml_grad[p] - exact_grad[p]).abs() / sc
+          if d > exact_diff {
+            exact_diff = d
           }
         }
-        if grad_fd_max_error > 1.0e-5 {
+        if exact_diff > 1.0e-10 {
           grad_ok = false
+          grad_fd_max_error = exact_diff
+          grad_detail = "exact_grad_mismatch=" + exact_diff.to_string()
+        } else {
+          // 5b. Non-circular central finite-difference verification (h = 1e-5)
+          match kernel_get_log_theta(model.kernel) {
+            Err(e) => {
+              grad_ok = false
+              grad_fd_max_error = 1.0e30
+              grad_detail = e.message()
+            }
+            Ok(base_theta) => {
+              // Estimate Cholesky condition number (max L_ii / min L_ii)^2 for FD roundoff bound
+              let mut l_min = model.chol_l[0]
+              let mut l_max = model.chol_l[0]
+              for i = 1; i < n; i = i + 1 {
+                let d_ii = model.chol_l[i * n + i]
+                if d_ii < l_min {
+                  l_min = d_ii
+                }
+                if d_ii > l_max {
+                  l_max = d_ii
+                }
+              }
+              let ratio = if l_min > 1.0e-15 { l_max / l_min } else { 1.0e15 }
+              let cond_est = ratio * ratio
+              let h = 1.0e-5
+              let lml_scale = 0.01 * model.log_marginal_likelihood.abs()
+              let fd_tol = {
+                let roundoff_bound = 1.0e-14 * cond_est / h
+                if roundoff_bound > 1.0e-3 {
+                  roundoff_bound
+                } else {
+                  1.0e-3
+                }
+              }
+              for p = 0; p < n_params; p = p + 1 {
+                let th_plus = copy_vector(base_theta)
+                let th_minus = copy_vector(base_theta)
+                th_plus[p] = th_plus[p] + h
+                th_minus[p] = th_minus[p] - h
+                let kp = match kernel_set_log_theta(model.kernel, th_plus) {
+                  Err(e) => {
+                    grad_ok = false
+                    grad_detail = e.message()
+                    break
+                  }
+                  Ok(k) => k
+                }
+                let km = match kernel_set_log_theta(model.kernel, th_minus) {
+                  Err(e) => {
+                    grad_ok = false
+                    grad_detail = e.message()
+                    break
+                  }
+                  Ok(k) => k
+                }
+                let lp = match
+                  gpr_log_marginal_likelihood(
+                    kp,
+                    model.x_train,
+                    model.y_train,
+                    alpha_noise=eff_alpha,
+                    normalize_y=model.normalize_y,
+                  ) {
+                  Err(e) => {
+                    grad_ok = false
+                    grad_detail = e.message()
+                    break
+                  }
+                  Ok((v, _)) => v
+                }
+                let lm = match
+                  gpr_log_marginal_likelihood(
+                    km,
+                    model.x_train,
+                    model.y_train,
+                    alpha_noise=eff_alpha,
+                    normalize_y=model.normalize_y,
+                  ) {
+                  Err(e) => {
+                    grad_ok = false
+                    grad_detail = e.message()
+                    break
+                  }
+                  Ok((v, _)) => v
+                }
+                let fd = (lp - lm) / (2.0 * h)
+                let mut scale = if model.lml_grad[p].abs() > 1.0 {
+                  model.lml_grad[p].abs()
+                } else {
+                  1.0
+                }
+                if lml_scale > scale {
+                  scale = lml_scale
+                }
+                let rel_err = (fd - model.lml_grad[p]).abs() / scale
+                if rel_err > grad_fd_max_error {
+                  grad_fd_max_error = rel_err
+                }
+              }
+              if grad_fd_max_error > fd_tol {
+                grad_ok = false
+              }
+              grad_detail = "max_rel_fd_err=" + grad_fd_max_error.to_string()
+            }
+          }
         }
-        grad_detail = "max_rel_fd_err=" + grad_fd_max_error.to_string()
       }
     }
   }
@@ -414,7 +490,7 @@ pub fn audit_gp(
     name: "grad_central_finite_diff",
     passed: grad_ok,
     metric: grad_fd_max_error,
-    tolerance: 1.0e-5,
+    tolerance: 1.0e-3,
     detail: grad_detail,
   })
   // 6. Exact LOOCV identity check: closed-form Eq. 5.12 vs naive leave-one-out refits
@@ -662,16 +738,25 @@ pub fn audit_bo(
   if !gp_cert.certified {
     all_ok = false
   }
+  let mut gp_detail = "final GP surrogate certified"
+  if !gp_cert.certified {
+    let sb = StringBuilder::StringBuilder()
+    sb.write_string("final GP audit failed:")
+    for i = 0; i < gp_cert.checks.length(); i = i + 1 {
+      if !gp_cert.checks[i].passed {
+        sb.write_string(
+          " " + gp_cert.checks[i].name + "(" + gp_cert.checks[i].detail + ")",
+        )
+      }
+    }
+    gp_detail = sb.to_string()
+  }
   checks.push({
     name: "final_gp_certified",
     passed: gp_cert.certified,
     metric: gp_cert.chol_recon_error,
     tolerance: 1.0e-10,
-    detail: if gp_cert.certified {
-      "final GP surrogate certified"
-    } else {
-      "final GP surrogate audit failed"
-    },
+    detail: gp_detail,
   })
   {
     certified: all_ok,

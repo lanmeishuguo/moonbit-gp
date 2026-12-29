@@ -1,6 +1,6 @@
 ///|
 /// Structured fail-closed error type for all `moonbit-gp` operations.
-#derive(Eq)
+#derive(Eq, Debug)
 pub(all) enum GpError {
   ParseError(Int32, String)
   EncodingError(String)

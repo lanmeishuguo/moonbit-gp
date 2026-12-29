@@ -1,6 +1,6 @@
 ///|
 /// Acquisition function family for Bayesian Optimization.
-#derive(Eq)
+#derive(Eq, Debug)
 pub(all) enum AcquisitionKind {
   EI(Double)
   LogEI(Double)
@@ -11,7 +11,7 @@ pub(all) enum AcquisitionKind {
 
 ///|
 /// Optimization direction for Bayesian Optimization.
-#derive(Eq)
+#derive(Eq, Debug)
 pub(all) enum OptDirection {
   Minimize
   Maximize

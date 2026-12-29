@@ -1,7 +1,7 @@
 ///|
 /// Composable algebraic covariance kernel AST with exact analytical log-hyperparameter gradients.
 /// Matches the mathematical semantics of `scikit-learn.gaussian_process.kernels`.
-#derive(Eq)
+#derive(Eq, Debug)
 pub(all) enum Kernel {
   RBF(Array[Double])
   Matern12(Array[Double])
