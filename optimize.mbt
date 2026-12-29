@@ -4,8 +4,8 @@ pub(all) struct LbfgsResult {
   x : Array[Double]
   fun_val : Double
   grad : Array[Double]
-  iterations : Int
-  n_evals : Int
+  iterations : Int32
+  n_evals : Int32
   converged : Bool
   proj_grad_inf : Double
 }
@@ -34,7 +34,7 @@ fn clamp_to_bounds(
 ///|
 fn validate_bounds(
   bounds : Array[(Double, Double)],
-  dim : Int,
+  dim : Int32,
 ) -> Result[Unit, GpError] {
   if bounds.length() != dim {
     return Err(
@@ -106,9 +106,9 @@ pub fn minimize_lbfgs_box(
   eval_fn : (Array[Double]) -> Result[(Double, Array[Double]), GpError],
   x0 : Array[Double],
   bounds : Array[(Double, Double)],
-  max_iter? : Int = 100,
-  gtol? : Double = 1.0e-7,
-  ftol? : Double = 1.0e-12,
+  max_iter~ : Int32 = 100,
+  gtol~ : Double = 1.0e-7,
+  ftol~ : Double = 1.0e-12,
 ) -> Result[LbfgsResult, GpError] {
   let dim = x0.length()
   if dim == 0 {
@@ -120,7 +120,9 @@ pub fn minimize_lbfgs_box(
   for i = 0; i < dim; i = i + 1 {
     if !x0[i].is_finite() {
       return Err(
-        NonFiniteInput("Initial x0 contains non-finite value at " + i.to_string()),
+        NonFiniteInput(
+          "Initial x0 contains non-finite value at " + i.to_string(),
+        ),
       )
     }
   }
@@ -133,7 +135,9 @@ pub fn minimize_lbfgs_box(
   n_evals = n_evals + 1
   if !f0.is_finite() || g0.length() != dim {
     return Err(
-      OptimizationError("Objective returned non-finite value or invalid gradient"),
+      OptimizationError(
+        "Objective returned non-finite value or invalid gradient",
+      ),
     )
   }
   let mut f = f0
@@ -382,7 +386,8 @@ pub fn minimize_lbfgs_box(
     f = next_f
     g = next_g
     pg_inf = proj_grad_norm_inf(x, g, bounds)
-    if pg_inf <= gtol || (f_diff <= ftol * (1.0 + f.abs()) && ss.sqrt() <= 1.0e-9) {
+    if pg_inf <= gtol ||
+      (f_diff <= ftol * (1.0 + f.abs()) && ss.sqrt() <= 1.0e-9) {
       converged = true
       break
     }

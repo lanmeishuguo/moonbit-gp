@@ -107,12 +107,12 @@ pub fn product_kernel(k1 : Kernel, k2 : Kernel) -> Kernel {
 }
 
 ///|
-pub impl Add for Kernel with add(self, other) {
+pub impl Add for Kernel with fn add(self, other) {
   SumKernel(self, other)
 }
 
 ///|
-pub impl Mul for Kernel with mul(self, other) {
+pub impl Mul for Kernel with fn mul(self, other) {
   ProductKernel(self, other)
 }
 
@@ -176,13 +176,13 @@ pub fn kernel_to_string(k : Kernel) -> String {
 }
 
 ///|
-pub impl Show for Kernel with output(self, logger) {
+pub impl Show for Kernel with fn output(self, logger) {
   logger.write_string(kernel_to_string(self))
 }
 
 ///|
 /// Return the number of positive hyperparameters in a kernel tree.
-pub fn kernel_num_params(k : Kernel) -> Int {
+pub fn kernel_num_params(k : Kernel) -> Int32 {
   match k {
     RBF(ls) => ls.length()
     Matern12(ls) => ls.length()
@@ -202,7 +202,7 @@ pub fn kernel_num_params(k : Kernel) -> Int {
 fn validate_length_scales(
   name : String,
   ls : Array[Double],
-  n_features : Int,
+  n_features : Int32,
 ) -> Result[Unit, GpError] {
   if ls.length() == 0 {
     return Err(
@@ -240,7 +240,7 @@ fn validate_length_scales(
 ///|
 /// Validate all hyperparameters and ARD dimensionality of a kernel against n_features
 /// (pass n_features = 0 to skip dimensionality check).
-pub fn kernel_validate(k : Kernel, n_features : Int) -> Result[Unit, GpError] {
+pub fn kernel_validate(k : Kernel, n_features : Int32) -> Result[Unit, GpError] {
   match k {
     RBF(ls) => validate_length_scales("RBF", ls, n_features)
     Matern12(ls) => validate_length_scales("Matern12", ls, n_features)
@@ -297,7 +297,9 @@ pub fn kernel_validate(k : Kernel, n_features : Int) -> Result[Unit, GpError] {
     WhiteKernel(w) => {
       if !w.is_finite() || w <= 0.0 {
         return Err(
-          InvalidHyperparameter("WhiteKernel noise_level must be finite and > 0"),
+          InvalidHyperparameter(
+            "WhiteKernel noise_level must be finite and > 0",
+          ),
         )
       }
       Ok(())
@@ -472,8 +474,8 @@ pub fn kernel_get_log_theta(k : Kernel) -> Result[Array[Double], GpError] {
 fn set_log_theta_at(
   k : Kernel,
   log_theta : Array[Double],
-  offset : Int,
-) -> Result[(Kernel, Int), GpError] {
+  offset : Int32,
+) -> Result[(Kernel, Int32), GpError] {
   match k {
     RBF(ls) => {
       let n = ls.length()
@@ -857,8 +859,8 @@ pub fn kernel_matrix(
 fn eval_k_and_grad_internal(
   k : Kernel,
   x : Array[Array[Double]],
-  n : Int,
-  d : Int,
+  n : Int32,
+  d : Int32,
 ) -> (Array[Double], Array[Array[Double]]) {
   let nn = n * n
   match k {

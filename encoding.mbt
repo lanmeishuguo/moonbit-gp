@@ -1,6 +1,6 @@
 ///|
 /// Maximum accepted raw input byte length (16 MiB) enforced fail-closed.
-pub const MAX_INPUT_BYTES : Int = 16777216
+pub const MAX_INPUT_BYTES : Int32 = 16777216
 
 ///|
 /// Strict pure-MoonBit decoder for UTF-8 (with optional BOM), UTF-16 LE BOM,
@@ -60,7 +60,7 @@ pub fn decode_text_bytes(raw : Bytes) -> Result[(String, String), GpError] {
 ///|
 fn decode_utf8_strict(
   raw : Bytes,
-  start : Int,
+  start : Int32,
   encoding_name : String,
 ) -> Result[(String, String), GpError] {
   let len = raw.length()
@@ -70,7 +70,9 @@ fn decode_utf8_strict(
     let b0 = raw[i].to_int()
     if b0 == 0x00 {
       return Err(
-        EncodingError("NUL byte (0x00) rejected at byte offset " + i.to_string()),
+        EncodingError(
+          "NUL byte (0x00) rejected at byte offset " + i.to_string(),
+        ),
       )
     }
     if b0 < 0x80 {
@@ -125,7 +127,9 @@ fn decode_utf8_strict(
       }
       if b0 == 0xED && b1 >= 0xA0 {
         return Err(
-          EncodingError("UTF-16 surrogate code point in UTF-8 at " + i.to_string()),
+          EncodingError(
+            "UTF-16 surrogate code point in UTF-8 at " + i.to_string(),
+          ),
         )
       }
       let cp = ((b0 & 0x0F) << 12) | ((b1 & 0x3F) << 6) | (b2 & 0x3F)
@@ -158,9 +162,7 @@ fn decode_utf8_strict(
       }
       if b0 == 0xF4 && b1 >= 0x90 {
         return Err(
-          EncodingError(
-            "UTF-8 code point exceeds U+10FFFF at " + i.to_string(),
-          ),
+          EncodingError("UTF-8 code point exceeds U+10FFFF at " + i.to_string()),
         )
       }
       let cp = ((b0 & 0x07) << 18) |
@@ -192,7 +194,7 @@ fn decode_utf8_strict(
 ///|
 fn decode_utf16_strict(
   raw : Bytes,
-  start : Int,
+  start : Int32,
   little_endian : Bool,
 ) -> Result[(String, String), GpError] {
   let len = raw.length()

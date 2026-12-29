@@ -5,8 +5,8 @@ pub(all) struct GprConfig {
   alpha : Double
   normalize_y : Bool
   optimize_hyperparams : Bool
-  n_restarts : Int
-  max_iter : Int
+  n_restarts : Int32
+  max_iter : Int32
   seed : UInt64
   bounds : Array[(Double, Double)]?
 }
@@ -38,13 +38,13 @@ pub(all) struct GprModel {
   normalize_y : Bool
   alpha_noise : Double
   jitter_used : Double
-  jitter_retries : Int
+  jitter_retries : Int32
   chol_l : Array[Double]
   alpha_vec : Array[Double]
   log_marginal_likelihood : Double
   lml_grad : Array[Double]
-  n_restarts_run : Int
-  n_evals : Int
+  n_restarts_run : Int32
+  n_evals : Int32
 }
 
 ///|
@@ -109,7 +109,7 @@ fn evaluate_lml_and_grad_norm(
   y_norm : Array[Double],
   alpha_noise : Double,
 ) -> Result[
-  (Double, Array[Double], Array[Double], Array[Double], Double, Int),
+  (Double, Array[Double], Array[Double], Array[Double], Double, Int32),
   GpError,
 ] {
   let n = x.length()
@@ -164,8 +164,8 @@ pub fn gpr_log_marginal_likelihood(
   kernel : Kernel,
   x : Array[Array[Double]],
   y : Array[Double],
-  alpha_noise? : Double = 1.0e-10,
-  normalize_y? : Bool = false,
+  alpha_noise~ : Double = 1.0e-10,
+  normalize_y~ : Bool = false,
 ) -> Result[(Double, Array[Double]), GpError] {
   let (n, d) = match validate_matrix_x(x, "X") {
     Err(e) => return Err(e)
@@ -377,11 +377,13 @@ pub fn gpr_fit(
 pub fn gpr_predict(
   model : GprModel,
   x_test : Array[Array[Double]],
-  return_cov? : Bool = false,
+  return_cov~ : Bool = false,
 ) -> Result[GprPrediction, GpError] {
   let n = model.x_train.length()
   if n == 0 || model.chol_l.length() != n * n || model.alpha_vec.length() != n {
-    return Err(NotFitted("GprModel has invalid or uninitialized training state"))
+    return Err(
+      NotFitted("GprModel has invalid or uninitialized training state"),
+    )
   }
   let (m, d_test) = match validate_matrix_x(x_test, "X_test") {
     Err(e) => return Err(e)
@@ -469,7 +471,7 @@ pub fn gpr_predict(
     }
     None
   }
-  Ok({ mean, std, variance, lower95, upper95, covariance: cov_opt })
+  Ok({ mean, std, variance, lower95, upper95, covariance: cov_opt, })
 }
 
 ///|
@@ -478,8 +480,8 @@ pub fn gpr_predict(
 pub fn gpr_sample_posterior(
   model : GprModel,
   x_test : Array[Array[Double]],
-  n_samples : Int,
-  seed? : UInt64 = 12345UL,
+  n_samples : Int32,
+  seed~ : UInt64 = 12345UL,
 ) -> Result[Array[Array[Double]], GpError] {
   if n_samples <= 0 {
     return Err(InvalidConfig("n_samples must be positive"))
@@ -565,7 +567,8 @@ pub fn gpr_loocv(model : GprModel) -> Result[LoocvResult, GpError] {
     let err = model.y_train[i] - mu_i
     sum_sq_err = sum_sq_err + err * err
     sum_abs_err = sum_abs_err + err.abs()
-    sum_nlpd = sum_nlpd + 0.5 * (@math.ln(2.0 * @math.PI * var_i) + err * err / var_i)
+    sum_nlpd = sum_nlpd +
+      0.5 * (@math.ln(2.0 * @math.PI * var_i) + err * err / var_i)
     let dy = model.y_train[i] - y_bar
     ss_tot = ss_tot + dy * dy
   }
@@ -574,5 +577,5 @@ pub fn gpr_loocv(model : GprModel) -> Result[LoocvResult, GpError] {
   let loo_mae = sum_abs_err / n_f
   let loo_r2 = if ss_tot > 1.0e-15 { 1.0 - sum_sq_err / ss_tot } else { 1.0 }
   let loo_nlpd = sum_nlpd / n_f
-  Ok({ loo_mean, loo_var, loo_std, loo_rmse, loo_mae, loo_r2, loo_nlpd })
+  Ok({ loo_mean, loo_var, loo_std, loo_rmse, loo_mae, loo_r2, loo_nlpd, })
 }

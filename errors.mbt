@@ -2,7 +2,7 @@
 /// Structured fail-closed error type for all `moonbit-gp` operations.
 #derive(Eq)
 pub(all) enum GpError {
-  ParseError(Int, String)
+  ParseError(Int32, String)
   EncodingError(String)
   DimensionMismatch(String)
   NonFiniteInput(String)
@@ -30,6 +30,6 @@ pub fn GpError::message(self : GpError) -> String {
 }
 
 ///|
-pub impl Show for GpError with output(self, logger) {
+pub impl Show for GpError with fn output(self, logger) {
   logger.write_string(self.message())
 }

@@ -26,10 +26,10 @@ pub(all) struct BoConfig {
   kernel : Kernel
   alpha : Double
   normalize_y : Bool
-  n_restarts : Int
-  max_iter : Int
-  n_candidates : Int
-  n_local_refine : Int
+  n_restarts : Int32
+  max_iter : Int32
+  n_candidates : Int32
+  n_local_refine : Int32
   seed : UInt64
 }
 
@@ -45,7 +45,7 @@ pub(all) struct BoSuggestion {
 ///|
 /// Per-iteration trace entry recorded during `bo_optimize`.
 pub(all) struct BoHistoryStep {
-  iteration : Int
+  iteration : Int32
   x : Array[Double]
   y : Double
   best_y : Double
@@ -69,9 +69,9 @@ pub(all) struct BoResult {
 /// Create a default `BoConfig` for a given box domain, direction, acquisition, and kernel.
 pub fn default_bo_config(
   bounds : Array[(Double, Double)],
-  direction? : OptDirection = Minimize,
-  acquisition? : AcquisitionKind = LogEI(0.01),
-  kernel? : Kernel = ProductKernel(ConstantKernel(1.0), Matern52([1.0])),
+  direction~ : OptDirection = Minimize,
+  acquisition~ : AcquisitionKind = LogEI(0.01),
+  kernel~ : Kernel = ProductKernel(ConstantKernel(1.0), Matern52([1.0])),
 ) -> BoConfig {
   {
     bounds,
@@ -193,7 +193,7 @@ fn find_incumbent(
 ///|
 fn validate_bo_bounds(
   bounds : Array[(Double, Double)],
-  expected_dim : Int,
+  expected_dim : Int32,
 ) -> Result[Unit, GpError] {
   if bounds.length() == 0 {
     return Err(InvalidConfig("BO bounds must be non-empty"))
@@ -246,13 +246,17 @@ fn map_unit_to_bounds(
 fn generate_candidates(
   bounds : Array[(Double, Double)],
   incumbent_x : Array[Double],
-  n_candidates : Int,
+  n_candidates : Int32,
   seed : UInt64,
 ) -> Array[Array[Double]] {
   let d = bounds.length()
   let rng = SplitMix64::new(seed)
   let cands : Array[Array[Double]] = []
-  let n_global = if n_candidates > 32 { n_candidates * 3 / 4 } else { n_candidates }
+  let n_global = if n_candidates > 32 {
+    n_candidates * 3 / 4
+  } else {
+    n_candidates
+  }
   for i = 1; i <= n_global; i = i + 1 {
     let u = halton_point(i + 7, d, rng)
     // Add slight Cranley-Patterson style random shift modulo 1 for seed diversity
@@ -362,12 +366,7 @@ fn polish_candidate_pattern_search(
       }
     }
   }
-  Ok({
-    x: cur_x,
-    acq_value: cur_score,
-    pred_mean: cur_mean,
-    pred_std: cur_std,
-  })
+  Ok({ x: cur_x, acq_value: cur_score, pred_mean: cur_mean, pred_std: cur_std, })
 }
 
 ///|
@@ -464,7 +463,7 @@ pub fn bo_suggest_next(
         4
       }
       let used = Array::make(n_c, false)
-      let top_indices : Array[Int] = []
+      let top_indices : Array[Int32] = []
       for _t = 0; _t < k_top; _t = _t + 1 {
         let mut bi = -1
         let mut bs = -1.0e308
@@ -516,7 +515,7 @@ pub fn bo_suggest_next(
 pub fn bo_suggest_batch(
   model : GprModel,
   config : BoConfig,
-  batch_size : Int,
+  batch_size : Int32,
 ) -> Result[Array[BoSuggestion], GpError] {
   if batch_size <= 0 {
     return Err(InvalidConfig("batch_size must be positive"))
@@ -572,8 +571,8 @@ pub fn bo_suggest_batch(
 pub fn bo_optimize(
   objective : (Array[Double]) -> Double,
   config : BoConfig,
-  n_init : Int,
-  n_iter : Int,
+  n_init : Int32,
+  n_iter : Int32,
 ) -> Result[BoResult, GpError] {
   if n_init < 2 {
     return Err(InvalidConfig("bo_optimize requires n_init >= 2"))
@@ -697,14 +696,7 @@ pub fn bo_optimize(
     Minimize => initial_best_y - best_y
     Maximize => best_y - initial_best_y
   }
-  Ok({
-    best_x,
-    best_y,
-    history,
-    final_model,
-    initial_best_y,
-    regret_reduction,
-  })
+  Ok({ best_x, best_y, history, final_model, initial_best_y, regret_reduction, })
 }
 
 ///|
@@ -772,10 +764,10 @@ pub fn hartmann_3d(x : Array[Double]) -> Double {
 /// Run a built-in Bayesian Optimization benchmark ("forrester", "branin", "himmelblau", "hartmann3d").
 pub fn run_bo_benchmark(
   name : String,
-  n_init? : Int = 6,
-  n_iter? : Int = 12,
-  acquisition? : AcquisitionKind = LogEI(0.01),
-  seed? : UInt64 = 42UL,
+  n_init~ : Int32 = 6,
+  n_iter~ : Int32 = 12,
+  acquisition~ : AcquisitionKind = LogEI(0.01),
+  seed~ : UInt64 = 42UL,
 ) -> Result[BoResult, GpError] {
   match name {
     "forrester" => {
@@ -783,7 +775,7 @@ pub fn run_bo_benchmark(
         ..default_bo_config(
           [(0.0, 1.0)],
           direction=Minimize,
-          acquisition=acquisition,
+          acquisition~,
           kernel=ProductKernel(ConstantKernel(1.0), Matern52([0.3])),
         ),
         seed,
@@ -795,7 +787,7 @@ pub fn run_bo_benchmark(
         ..default_bo_config(
           [(-5.0, 10.0), (0.0, 15.0)],
           direction=Minimize,
-          acquisition=acquisition,
+          acquisition~,
           kernel=ProductKernel(ConstantKernel(1.0), Matern52([3.0, 3.0])),
         ),
         seed,
@@ -807,7 +799,7 @@ pub fn run_bo_benchmark(
         ..default_bo_config(
           [(-5.0, 5.0), (-5.0, 5.0)],
           direction=Minimize,
-          acquisition=acquisition,
+          acquisition~,
           kernel=ProductKernel(ConstantKernel(1.0), Matern52([2.0, 2.0])),
         ),
         seed,
@@ -819,7 +811,7 @@ pub fn run_bo_benchmark(
         ..default_bo_config(
           [(0.0, 1.0), (0.0, 1.0), (0.0, 1.0)],
           direction=Minimize,
-          acquisition=acquisition,
+          acquisition~,
           kernel=ProductKernel(ConstantKernel(1.0), Matern52([0.4, 0.4, 0.4])),
         ),
         seed,

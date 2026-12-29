@@ -25,7 +25,7 @@ pub fn is_finite_double(x : Double) -> Bool {
 pub fn validate_matrix_x(
   x : Array[Array[Double]],
   label : String,
-) -> Result[(Int, Int), GpError] {
+) -> Result[(Int32, Int32), GpError] {
   let n = x.length()
   if n == 0 {
     return Err(DimensionMismatch(label + " must contain at least one sample"))
@@ -70,7 +70,7 @@ pub fn validate_matrix_x(
 /// Validate a target vector y against expected sample count n.
 pub fn validate_vector_y(
   y : Array[Double],
-  expected_n : Int,
+  expected_n : Int32,
 ) -> Result[Unit, GpError] {
   if y.length() != expected_n {
     return Err(
@@ -230,7 +230,7 @@ pub fn log_h_ei(z : Double) -> Double {
 /// Returns Err(NotPositiveDefinite) if any diagonal pivot is <= 0 or non-finite.
 pub fn cholesky_decompose(
   a : Array[Double],
-  n : Int,
+  n : Int32,
 ) -> Result[Array[Double], GpError] {
   if n <= 0 || a.length() != n * n {
     return Err(
@@ -289,10 +289,10 @@ pub fn cholesky_decompose(
 /// Starts at exact jitter = 0.0 and records exact jitter_used and retry count for auditing.
 pub fn cholesky_with_jitter(
   k_mat : Array[Double],
-  n : Int,
+  n : Int32,
   alpha_noise : Double,
-  max_retries : Int,
-) -> Result[(Array[Double], Double, Int), GpError] {
+  max_retries : Int32,
+) -> Result[(Array[Double], Double, Int32), GpError] {
   if !alpha_noise.is_finite() || alpha_noise < 0.0 {
     return Err(
       InvalidHyperparameter("alpha noise variance must be finite and >= 0"),
@@ -338,7 +338,7 @@ pub fn cholesky_with_jitter(
 /// Solve L x = b where L is lower-triangular n x n.
 pub fn solve_lower_vec(
   l : Array[Double],
-  n : Int,
+  n : Int32,
   b : Array[Double],
 ) -> Result[Array[Double], GpError] {
   if b.length() != n || l.length() != n * n {
@@ -367,7 +367,7 @@ pub fn solve_lower_vec(
 /// Solve L^T x = b where L is lower-triangular n x n.
 pub fn solve_upper_from_lower_vec(
   l : Array[Double],
-  n : Int,
+  n : Int32,
   b : Array[Double],
 ) -> Result[Array[Double], GpError] {
   if b.length() != n || l.length() != n * n {
@@ -401,7 +401,7 @@ pub fn solve_upper_from_lower_vec(
 /// Solve (L L^T) x = b.
 pub fn cholesky_solve_vec(
   l : Array[Double],
-  n : Int,
+  n : Int32,
   b : Array[Double],
 ) -> Result[Array[Double], GpError] {
   match solve_lower_vec(l, n, b) {
@@ -414,9 +414,9 @@ pub fn cholesky_solve_vec(
 /// Solve L V = B where L is n x n lower-triangular and B is n x m (row-major).
 pub fn solve_lower_mat(
   l : Array[Double],
-  n : Int,
+  n : Int32,
   b : Array[Double],
-  m : Int,
+  m : Int32,
 ) -> Result[Array[Double], GpError] {
   if l.length() != n * n || b.length() != n * m {
     return Err(DimensionMismatch("solve_lower_mat dimension mismatch"))
@@ -446,7 +446,7 @@ pub fn solve_lower_mat(
 /// Compute exact inverse K^{-1} = (L L^T)^{-1} as an n x n symmetric row-major matrix.
 pub fn cholesky_inverse(
   l : Array[Double],
-  n : Int,
+  n : Int32,
 ) -> Result[Array[Double], GpError] {
   if l.length() != n * n || n <= 0 {
     return Err(DimensionMismatch("cholesky_inverse dimension mismatch"))
@@ -496,7 +496,7 @@ pub fn cholesky_inverse(
 
 ///|
 /// Compute L * L^T for lower-triangular n x n matrix L.
-pub fn lower_mul_transpose(l : Array[Double], n : Int) -> Array[Double] {
+pub fn lower_mul_transpose(l : Array[Double], n : Int32) -> Array[Double] {
   let out = Array::make(n * n, 0.0)
   for i = 0; i < n; i = i + 1 {
     for j = 0; j <= i; j = j + 1 {
@@ -526,7 +526,7 @@ pub fn frobenius_norm(a : Array[Double]) -> Double {
 /// Used by `audit_gp` to verify posterior covariance PSD compliance.
 pub fn symmetric_min_eigenvalue(
   sym : Array[Double],
-  n : Int,
+  n : Int32,
 ) -> Result[Double, GpError] {
   if n <= 0 || sym.length() != n * n {
     return Err(DimensionMismatch("symmetric_min_eigenvalue dimension mismatch"))
@@ -608,7 +608,7 @@ priv struct SplitMix64 {
 
 ///|
 fn SplitMix64::new(seed : UInt64) -> SplitMix64 {
-  { state: seed }
+  { state: seed, }
 }
 
 ///|
@@ -640,7 +640,7 @@ fn SplitMix64::next_normal(self : SplitMix64) -> Double {
 
 ///|
 /// Van der Corput radical inverse in prime base for deterministic quasi-random exploration.
-fn van_der_corput(index : Int, base : Int) -> Double {
+fn van_der_corput(index : Int32, base : Int32) -> Double {
   let mut f = 1.0
   let mut r = 0.0
   let mut n = index
@@ -655,13 +655,13 @@ fn van_der_corput(index : Int, base : Int) -> Double {
 
 ///|
 /// First 16 prime numbers for low-discrepancy Halton quasi-random sequences.
-let halton_primes : Array[Int] = [
+let halton_primes : Array[Int32] = [
   2, 3, 5, 7, 11, 13, 17, 19, 23, 29, 31, 37, 41, 43, 47, 53,
 ]
 
 ///|
 /// Generate a deterministic Halton point in [0, 1]^d for 1-based index.
-fn halton_point(index : Int, dim : Int, rng : SplitMix64) -> Array[Double] {
+fn halton_point(index : Int32, dim : Int32, rng : SplitMix64) -> Array[Double] {
   let pt = Array::make(dim, 0.0)
   for d = 0; d < dim; d = d + 1 {
     if d < halton_primes.length() {
