@@ -1,0 +1,86 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  verify:
+    name: Verify (${{ matrix.os }})
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest, macos-latest]
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install MoonBit toolchain
+        uses: moonbit-community/setup-moonbit@v1
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+
+      - name: Setup Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install offline oracle dependencies (Ubuntu)
+        if: runner.os == 'Linux'
+        run: python3 -m pip install --upgrade pip numpy scipy scikit-learn
+
+      - name: 1. Enforce moonc >= 1.0.0-rc1 floor
+        run: python tools/check-moonc-version.py
+
+      - name: 2. Check formatting
+        run: moon fmt --check
+
+      - name: 3. Verify frozen .mbti snapshot
+        run: |
+          moon info --target wasm-gc
+          git diff --exit-code -- '*.mbti'
+
+      - name: 4. Type-check all targets with --deny-warn
+        run: moon check --target all --deny-warn
+
+      - name: 5. Run full test suite (js, wasm-gc, native, --deny-warn)
+        run: |
+          moon test --target js --deny-warn
+          moon test --target wasm-gc --deny-warn
+          moon test --target native --deny-warn
+
+      - name: 6. Build release artifacts (js, wasm-gc, native, --deny-warn)
+        run: |
+          moon build --target js --release --deny-warn
+          moon build --target wasm-gc --release --deny-warn
+          moon build --target native --release --deny-warn
+
+      - name: 7. Package archive & 9-mutant rejection gate
+        run: python tools/ci-package.py
+
+      - name: 8. CLI subprocess contract tests (34 tests)
+        run: python tools/ci-consumers.py
+
+      - name: 9. Standalone public consumer across 3 backends
+        run: python tools/ci-public-consumer.py
+
+      - name: 10. Executable cmd/* smoke & SVG/HTML sanity
+        run: |
+          moon run --target wasm-gc --release cmd/main
+          moon run --target wasm-gc --release cmd/render_svg
+          moon run --target wasm-gc --release cmd/render_html
+
+      - name: 11. Independent NumPy/SciPy & scikit-learn oracles (Ubuntu)
+        if: runner.os == 'Linux'
+        run: |
+          python3 verification/verify_oracle.py
+          python3 verification/verify_sklearn.py
+
+      - name: 12. 3-backend release performance benchmark & clean tree check
+        run: |
+          python tools/bench_perf.py
+          git diff --exit-code
