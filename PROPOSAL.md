@@ -4,7 +4,8 @@
 - 项目名称：moonbit-gp：MoonBit 高斯过程回归与贝叶斯优化基础库（`lanmeishuguo/gp`）
 - 参赛者：lanmeishuguo
 - 联系方式：2176177580@qq.com
-- GitHub 仓库链接：https://github.com/lanmeishuguo/moonbit-gp（13 个有效 commits）
+- GitHub 仓库链接：https://github.com/lanmeishuguo/moonbit-gp（18 个有效 commits）
+- Mooncakes 发布页：https://mooncakes.io/docs/lanmeishuguo/gp （已发布 `lanmeishuguo/gp@0.1.0`，支持 `moon add lanmeishuguo/gp@0.1.0`；GitHub Actions CI Run `52532436124` 通过，含直连 `scikit-learn` 8 类核校验误差 `4.121e-13`）
 - 项目方向：MoonBit 科学计算基础库 / 概率代理模型与贝叶斯优化基础设施
 - 是否为移植项目：是（参考 `scikit-learn` `sklearn.gaussian_process` 洁净室实现）
 

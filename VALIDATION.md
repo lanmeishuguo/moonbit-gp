@@ -32,7 +32,7 @@ All measurements below were executed cleanly on `moonc v1.0.0-rc3+59b6157b9` (`m
 | Kernel Gram $K(X,X)$ & analytical $\partial K/\partial\log\theta_p$ | All 9 primitive kernels (iso + ARD) + 8-param composite `Constant*Matern52 + Constant*Periodic + DotProduct + White` (14 cases) | **`8.882e-16`** | `1.0e-12` | PASS |
 | Cholesky LML, analytical $\nabla_{\log\theta}\text{LML}$, posterior $\mu_*/\sigma_*/\Sigma_*$, exact LOOCV | `examples/forrester_1d.csv` vs `scipy.linalg.cho_factor` / `cho_solve` | **`2.501e-12`** | `1.0e-11` | PASS |
 | Bayesian Optimization acquisitions (`EI`, `LogEI`, `LogEI` deep tail $z=-30$, `UCB`, `PI`) | vs `scipy.stats.norm` & asymptotic tail expansion | **`2.842e-13`** | `1.0e-11` | PASS |
-| Upstream `scikit-learn` cross-verifier (`verification/verify_sklearn.py`) | 8 kernel families (`normalize_y=False/True`) + Forrester L-BFGS-B LML parity | `py_compile` PASS; executes live on Ubuntu CI (`pip install scikit-learn`) | `1.0e-11` | WIRED IN CI |
+| Upstream `scikit-learn` cross-verifier (`verification/verify_sklearn.py`) | 8 kernel families (`normalize_y=False/True`) + Forrester L-BFGS-B LML parity (Ubuntu CI Run `52532436124`) | LML **`4.121e-13`**, grad **`8.527e-13`**, mean **`1.421e-14`**, cov **`6.661e-16`**, opt eval **`0.000e+00`** | `1.0e-11` | PASS |
 
 ---
 

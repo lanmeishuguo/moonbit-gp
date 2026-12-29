@@ -81,7 +81,7 @@ where $r = \sqrt{\sum_{d=1}^D ((x_d - x'_d)/\ell_d)^2}$.
 
 ## Quickstart & Local Integration
 
-> **Publication status**: `lanmeishuguo/gp@0.1.0` is prepared for `mooncakes.io` publication under namespace `lanmeishuguo/gp`. Until live publication completes, consume it locally from this repository via a MoonBit 1.0 `moon.work` workspace (see [examples/public_consumer/](./examples/public_consumer/)).
+> **Published on `mooncakes.io`**: [`lanmeishuguo/gp@0.1.0`](https://mooncakes.io/docs/lanmeishuguo/gp) — install with `moon add lanmeishuguo/gp@0.1.0` (or consume locally via a MoonBit 1.0 `moon.work` workspace as in [examples/public_consumer/](./examples/public_consumer/)). Verified on GitHub Actions CI ([Run `52532436124`](https://github.com/lanmeishuguo/moonbit-gp/actions/runs/52532436124)).
 
 ### 1. Build, Format Check & Run All 79 Tests Across 3 Backends
 
@@ -181,7 +181,7 @@ Full raw logs and error tables are documented in [VALIDATION.md](./VALIDATION.md
 | Physical unit-scaling invariance (`m/v` vs `mm/mv` twin) | `examples/forrester_1d*.csv` | **`2.842e-13`** | PASS |
 | Encoding invariance (UTF-8 vs UTF-16 LE BOM twin) | `examples/forrester_1d_utf16le.csv` | **`0.000e+00`** | PASS |
 | P0-5 tamper-detection negative controls (Cholesky, $\alpha$, LML, grad, BO, NaN) | `audit_gp` / `audit_bo` | **6 / 6 caught** | PASS |
-| `scikit-learn` `GaussianProcessRegressor` cross-verifier | `verification/verify_sklearn.py` | `py_compile` + CI wired | READY |
+| `scikit-learn` `GaussianProcessRegressor` cross-verifier (8 kernel families) | `verification/verify_sklearn.py` (Ubuntu CI Run `52532436124`) | LML **`4.121e-13`**, grad **`8.527e-13`**, mean **`1.421e-14`**, cov **`6.661e-16`** | PASS |
 
 ### Closed-Loop Bayesian Optimization (`bo-bench`, `n_init=6`, `n_iter=12`, `LogEI(0.01)`)
 
