@@ -140,3 +140,58 @@ test "doc: offline svg and html rendering" {
   assert_true(svg.contains("</svg>"))
 }
 ```
+
+## 7. Polynomial Exponentiation Kernel, Heteroscedastic Noise & Held-Out Evaluation
+
+```mbt check
+///|
+test "doc: polynomial kernel, heteroscedastic alpha_per_sample, and gpr_evaluate" {
+  let x = [[-1.0], [-0.5], [0.0], [0.5], [1.0]]
+  let y = [2.0, 1.25, 1.0, 1.25, 2.0]
+  let k = @gp.constant_kernel(1.0) * @gp.pow_kernel(@gp.dot_product(1.0), 2.0)
+  let cfg : @gp.GprConfig = {
+    ..@gp.default_gpr_config(k),
+    alpha_per_sample: Some([0.001, 0.002, 0.001, 0.002, 0.001]),
+    optimize_hyperparams: false,
+  }
+  let model = match @gp.gpr_fit(x, y, cfg) {
+    Ok(m) => m
+    Err(e) => fail(e.message())
+  }
+  let metrics = match
+    @gp.gpr_evaluate(model, [[-0.25], [0.25]], [1.0625, 1.0625]) {
+    Ok(m) => m
+    Err(e) => fail(e.message())
+  }
+  assert_true(metrics.rmse < 0.05)
+  assert_true(@gp.audit_gp(model).certified)
+}
+```
+
+## 8. Prior Sampling & Online Incremental Conditioning
+
+```mbt check
+///|
+test "doc: prior sampling and online incremental gpr_update" {
+  let k = @gp.constant_kernel(1.0) * @gp.matern52(0.4)
+  let prior_draws = match @gp.gpr_sample_prior(k, [[0.0], [0.5], [1.0]], 2) {
+    Ok(s) => s
+    Err(e) => fail(e.message())
+  }
+  assert_eq(prior_draws.length(), 2)
+  let base = match
+    @gp.gpr_fit([[0.0], [0.5]], [1.0, 0.2], {
+      ..@gp.default_gpr_config(k),
+      optimize_hyperparams: false,
+    }) {
+    Ok(m) => m
+    Err(e) => fail(e.message())
+  }
+  let updated = match @gp.gpr_update(base, [[1.0]], [0.9]) {
+    Ok(m) => m
+    Err(e) => fail(e.message())
+  }
+  assert_eq(updated.x_train.length(), 3)
+  assert_true(@gp.audit_gp(updated).certified)
+}
+```

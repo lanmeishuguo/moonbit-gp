@@ -6,7 +6,7 @@ import {
 }
 
 // Values
-pub const GP_VERSION : String = "0.1.0"
+pub const GP_VERSION : String = "0.2.0"
 
 pub const MAX_INPUT_BYTES : Int32 = 16777216
 
@@ -66,15 +66,21 @@ pub fn forrester_1d(Array[Double]) -> Double
 
 pub fn frobenius_norm(Array[Double]) -> Double
 
+pub fn gpr_evaluate(GprModel, Array[Array[Double]], Array[Double]) -> Result[GprEvalMetrics, GpError]
+
 pub fn gpr_fit(Array[Array[Double]], Array[Double], GprConfig) -> Result[GprModel, GpError]
 
-pub fn gpr_log_marginal_likelihood(Kernel, Array[Array[Double]], Array[Double], alpha_noise? : Double, normalize_y? : Bool) -> Result[(Double, Array[Double]), GpError]
+pub fn gpr_log_marginal_likelihood(Kernel, Array[Array[Double]], Array[Double], alpha_noise? : Double, alpha_per_sample? : Array[Double]?, normalize_y? : Bool) -> Result[(Double, Array[Double]), GpError]
 
 pub fn gpr_loocv(GprModel) -> Result[LoocvResult, GpError]
 
 pub fn gpr_predict(GprModel, Array[Array[Double]], return_cov? : Bool) -> Result[GprPrediction, GpError]
 
 pub fn gpr_sample_posterior(GprModel, Array[Array[Double]], Int32, seed? : UInt64) -> Result[Array[Array[Double]], GpError]
+
+pub fn gpr_sample_prior(Kernel, Array[Array[Double]], Int32, seed? : UInt64) -> Result[Array[Array[Double]], GpError]
+
+pub fn gpr_update(GprModel, Array[Array[Double]], Array[Double], alpha_new? : Array[Double]?, reoptimize? : Bool, n_restarts? : Int32, seed? : UInt64) -> Result[GprModel, GpError]
 
 pub fn hartmann_3d(Array[Double]) -> Double
 
@@ -149,6 +155,8 @@ pub fn parse_x_unit_scale(String, Int32) -> Result[Double, GpError]
 pub fn parse_y_unit_scale(String, Int32) -> Result[Double, GpError]
 
 pub fn periodic(Double, Double) -> Kernel
+
+pub fn pow_kernel(Kernel, Double) -> Kernel
 
 pub fn predict_to_json(GprModel, Array[Array[Double]], GprPrediction) -> String
 
@@ -272,6 +280,7 @@ pub(all) struct GpDataset {
   x_test : Array[Array[Double]]
   kernel : Kernel
   alpha : Double
+  alpha_per_sample : Array[Double]?
   normalize_y : Bool
   x_unit : String
   y_unit : String
@@ -303,12 +312,22 @@ pub impl Show for GpError
 pub(all) struct GprConfig {
   kernel : Kernel
   alpha : Double
+  alpha_per_sample : Array[Double]?
   normalize_y : Bool
   optimize_hyperparams : Bool
   n_restarts : Int32
   max_iter : Int32
   seed : UInt64
   bounds : Array[(Double, Double)]?
+}
+
+pub(all) struct GprEvalMetrics {
+  rmse : Double
+  mae : Double
+  r2 : Double
+  nlpd : Double
+  coverage95 : Double
+  max_abs_error : Double
 }
 
 pub(all) struct GprModel {
@@ -319,6 +338,7 @@ pub(all) struct GprModel {
   y_std : Double
   normalize_y : Bool
   alpha_noise : Double
+  alpha_per_sample : Array[Double]?
   jitter_used : Double
   jitter_retries : Int32
   chol_l : Array[Double]
@@ -351,6 +371,7 @@ pub(all) enum Kernel {
   WhiteKernel(Double)
   SumKernel(Kernel, Kernel)
   ProductKernel(Kernel, Kernel)
+  ExpKernel(Kernel, Double)
 }
 pub impl Add for Kernel
 pub impl Mul for Kernel

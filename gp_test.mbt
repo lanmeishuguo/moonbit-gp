@@ -1715,3 +1715,323 @@ test "gpr: predict rejects mismatched query feature dimensions" {
   }
   assert_true(@gp.gpr_predict(model, [[0.5]]) is Err(@gp.DimensionMismatch(_)))
 }
+
+///|
+test "kernel: ExpKernel polynomial parsing, formatting, and exact analytical gradients" {
+  let k1 = match
+    @gp.parse_kernel("Constant(1.2) * DotProduct(1.1) ^ 2 + White(0.05)") {
+    Ok(k) => k
+    Err(e) => fail(e.message())
+  }
+  let k2 = match
+    @gp.parse_kernel("Constant(1.2) * DotProduct(1.1) ** 2 + White(0.05)") {
+    Ok(k) => k
+    Err(e) => fail(e.message())
+  }
+  let k3 = @gp.constant_kernel(1.2) * @gp.pow_kernel(@gp.dot_product(1.1), 2.0) +
+    @gp.white_kernel(0.05)
+  assert_eq(k1, k2)
+  assert_eq(k1, k3)
+  let roundtrip = match @gp.parse_kernel(@gp.kernel_to_string(k1)) {
+    Ok(k) => k
+    Err(e) => fail(e.message())
+  }
+  assert_eq(roundtrip, k1)
+  // Negative dot products must still evaluate cleanly for integer exponent 2
+  let x = [[-1.5, 0.4], [1.2, -0.8], [0.3, 1.1], [-0.4, -0.9]]
+  let y = [2.1, -0.7, 1.4, 0.9]
+  let model = match
+    @gp.gpr_fit(x, y, {
+      ..@gp.default_gpr_config(k1),
+      optimize_hyperparams: false,
+    }) {
+    Ok(m) => m
+    Err(e) => fail(e.message())
+  }
+  assert_certified_gp(@gp.audit_gp(model))
+  // Reject non-positive exponents fail-closed
+  assert_true(
+    @gp.parse_kernel("DotProduct(1.0) ^ 0") is Err(@gp.InvalidHyperparameter(_)),
+  )
+  assert_true(
+    @gp.parse_kernel("DotProduct(1.0) ^ -2")
+    is Err(@gp.InvalidHyperparameter(_)),
+  )
+}
+
+///|
+test "gpr: heteroscedastic alpha_per_sample fit, LOOCV, audit, and P0-5 tamper detection" {
+  let x = [[0.0], [0.25], [0.5], [0.75], [1.0]]
+  let y = [1.0, 1.4, 0.6, -0.5, 0.8]
+  let alphas = [0.005, 0.04, 0.01, 0.09, 0.02]
+  let k = @gp.constant_kernel(1.5) * @gp.matern52(0.4)
+  let cfg : @gp.GprConfig = {
+    ..@gp.default_gpr_config(k),
+    alpha: 1.0e-8,
+    alpha_per_sample: Some(alphas),
+    optimize_hyperparams: false,
+  }
+  let model = match @gp.gpr_fit(x, y, cfg) {
+    Ok(m) => m
+    Err(e) => fail(e.message())
+  }
+  let cert = @gp.audit_gp(model)
+  assert_certified_gp(cert)
+  assert_true(cert.loocv_identity_error < 1.0e-10)
+  // Tamper alpha_per_sample[0] -> audit_gp must reject fail-closed
+  let tampered_alphas = [0.5, 0.04, 0.01, 0.09, 0.02]
+  let bad_cert = @gp.audit_gp({
+    ..model,
+    alpha_per_sample: Some(tampered_alphas),
+  })
+  assert_true(!bad_cert.certified)
+  // Length mismatch or negative variance rejected fail-closed
+  assert_true(
+    @gp.gpr_fit(x, y, { ..cfg, alpha_per_sample: Some([0.01, 0.02]), })
+    is Err(@gp.DimensionMismatch(_)),
+  )
+  assert_true(
+    @gp.gpr_fit(x, y, {
+      ..cfg,
+      alpha_per_sample: Some([0.01, -0.02, 0.01, 0.01, 0.01]),
+    })
+    is Err(@gp.InvalidConfig(_)),
+  )
+}
+
+///|
+test "parser: heteroscedastic physical unit invariance (v vs mv scales alpha_per_sample by y_scale^2)" {
+  let csv_v =
+    #|# X_UNIT: m
+    #|# Y_UNIT: v
+    #|# KERNEL: Constant(1.2) * RBF(0.4)
+    #|# ALPHA: 1.0e-10
+    #|# ALPHA_PER_SAMPLE: 0.01, 0.04, 0.02, 0.09
+    #|x,y
+    #|0.0,1.0
+    #|0.3,1.5
+    #|0.7,0.4
+    #|1.0,1.2
+  let csv_mv =
+    #|# X_UNIT: mm
+    #|# Y_UNIT: mv
+    #|# KERNEL: Constant(1.2) * RBF(0.4)
+    #|# ALPHA: 1.0e-10
+    #|# ALPHA_PER_SAMPLE: 10000.0, 40000.0, 20000.0, 90000.0
+    #|x,y
+    #|0.0,1000.0
+    #|300.0,1500.0
+    #|700.0,400.0
+    #|1000.0,1200.0
+  let d1 = match @gp.parse_gp_text(csv_v) {
+    Ok(d) => d
+    Err(e) => fail(e.message())
+  }
+  let d2 = match @gp.parse_gp_text(csv_mv) {
+    Ok(d) => d
+    Err(e) => fail(e.message())
+  }
+  let m1 = match @gp.fit_dataset(d1, optimize_hyperparams=false) {
+    Ok(m) => m
+    Err(e) => fail(e.message())
+  }
+  let m2 = match @gp.fit_dataset(d2, optimize_hyperparams=false) {
+    Ok(m) => m
+    Err(e) => fail(e.message())
+  }
+  assert_near(m1.log_marginal_likelihood, m2.log_marginal_likelihood, 1.0e-12)
+  assert_certified_gp(@gp.audit_gp(m1))
+  assert_certified_gp(@gp.audit_gp(m2))
+}
+
+///|
+test "parser: P0-5 fail-closed rejects unknown semantic JSON keys and array alpha conflicts" {
+  // Typo 'x_units' instead of 'x_unit' must NOT be silently ignored!
+  assert_true(
+    @gp.parse_gp_text(
+      "{\"x\": [[0.0], [1.0]], \"y\": [1.0, 2.0], \"x_units\": \"mm\"}",
+    )
+    is Err(@gp.ParseError(_, _)),
+  )
+  assert_true(
+    @gp.parse_gp_text(
+      "{\"x\": [[0.0], [1.0]], \"y\": [1.0, 2.0], \"mode\": \"log\"}",
+    )
+    is Err(@gp.ParseError(_, _)),
+  )
+  // Valid JSON array alpha (matching sklearn alpha=array_like)
+  let ds = match
+    @gp.parse_gp_text(
+      "{\"x\": [[0.0], [0.5], [1.0]], \"y\": [1.0, 0.5, 1.2], \"alpha\": [0.01, 0.04, 0.02]}",
+    ) {
+    Ok(d) => d
+    Err(e) => fail(e.message())
+  }
+  match ds.alpha_per_sample {
+    Some(arr) => {
+      assert_eq(arr.length(), 3)
+      assert_near(arr[1], 0.04, 1.0e-15)
+    }
+    None => fail("Expected parsed alpha_per_sample from JSON array alpha")
+  }
+  // Conflict between array alpha and alpha_per_sample rejected
+  assert_true(
+    @gp.parse_gp_text(
+      "{\"x\": [[0.0], [1.0]], \"y\": [1.0, 2.0], \"alpha\": [0.01, 0.02], \"alpha_per_sample\": [0.01, 0.02]}",
+    )
+    is Err(@gp.ParseError(_, _)),
+  )
+}
+
+///|
+test "parser: expanded SI units (ft, us, mhz, uv, bar, g, kg, mg)" {
+  assert_near(
+    match @gp.parse_x_unit_scale("ft", 1) {
+      Ok(v) => v
+      Err(e) => fail(e.message())
+    },
+    0.3048,
+    1.0e-15,
+  )
+  assert_near(
+    match @gp.parse_x_unit_scale("us", 1) {
+      Ok(v) => v
+      Err(e) => fail(e.message())
+    },
+    1.0e-6,
+    1.0e-20,
+  )
+  assert_near(
+    match @gp.parse_y_unit_scale("bar", 1) {
+      Ok(v) => v
+      Err(e) => fail(e.message())
+    },
+    1.0e5,
+    1.0e-10,
+  )
+  assert_near(
+    match @gp.parse_y_unit_scale("g", 1) {
+      Ok(v) => v
+      Err(e) => fail(e.message())
+    },
+    0.001,
+    1.0e-15,
+  )
+}
+
+///|
+test "gpr: gpr_sample_prior deterministic reproducibility and invalid n_samples rejection" {
+  let x = [[0.0], [0.25], [0.5], [0.75], [1.0]]
+  let k = @gp.constant_kernel(2.0) * @gp.rbf(0.35)
+  let s1 = match @gp.gpr_sample_prior(k, x, 4, seed=77UL) {
+    Ok(s) => s
+    Err(e) => fail(e.message())
+  }
+  let s2 = match @gp.gpr_sample_prior(k, x, 4, seed=77UL) {
+    Ok(s) => s
+    Err(e) => fail(e.message())
+  }
+  assert_eq(s1.length(), 4)
+  assert_eq(s1[0].length(), 5)
+  for i = 0; i < 4; i = i + 1 {
+    for j = 0; j < 5; j = j + 1 {
+      assert_near(s1[i][j], s2[i][j], 1.0e-15)
+    }
+  }
+  assert_true(@gp.gpr_sample_prior(k, x, 0) is Err(@gp.InvalidConfig(_)))
+}
+
+///|
+test "gpr: gpr_evaluate computes RMSE, MAE, R2, NLPD, and 95% CI coverage" {
+  let x_tr = [[0.0], [0.2], [0.4], [0.6], [0.8], [1.0]]
+  let y_tr = [0.0, 0.5878, 0.9511, 0.9511, 0.5878, 0.0]
+  let k = @gp.constant_kernel(1.0) * @gp.rbf(0.35) + @gp.white_kernel(1.0e-5)
+  let model = match @gp.gpr_fit(x_tr, y_tr, @gp.default_gpr_config(k)) {
+    Ok(m) => m
+    Err(e) => fail(e.message())
+  }
+  let x_te = [[0.1], [0.3], [0.5], [0.7], [0.9]]
+  let y_te = [0.3090, 0.8090, 1.0, 0.8090, 0.3090]
+  let metrics = match @gp.gpr_evaluate(model, x_te, y_te) {
+    Ok(m) => m
+    Err(e) => fail(e.message())
+  }
+  assert_true(metrics.rmse < 0.02)
+  assert_true(metrics.mae < 0.02)
+  assert_true(metrics.r2 > 0.99)
+  assert_true(metrics.nlpd.is_finite())
+  assert_true(metrics.coverage95 >= 0.8)
+  assert_true(metrics.max_abs_error < 0.03)
+}
+
+///|
+test "gpr: gpr_update online conditioning matches batch gpr_fit bit-accurately" {
+  let x1 = [[0.0], [0.3], [0.7]]
+  let y1 = [1.0, 0.4, -0.8]
+  let a1 = [0.01, 0.02, 0.03]
+  let x2 = [[0.5], [1.0]]
+  let y2 = [-0.1, 0.9]
+  let a2 = [0.04, 0.015]
+  let k = @gp.constant_kernel(1.5) * @gp.matern52(0.4)
+  let m1 = match
+    @gp.gpr_fit(x1, y1, {
+      ..@gp.default_gpr_config(k),
+      alpha_per_sample: Some(a1),
+      optimize_hyperparams: false,
+    }) {
+    Ok(m) => m
+    Err(e) => fail(e.message())
+  }
+  let updated = match
+    @gp.gpr_update(m1, x2, y2, alpha_new=Some(a2), reoptimize=false) {
+    Ok(m) => m
+    Err(e) => fail(e.message())
+  }
+  let batch = match
+    @gp.gpr_fit(
+      [[0.0], [0.3], [0.7], [0.5], [1.0]],
+      [1.0, 0.4, -0.8, -0.1, 0.9],
+      {
+        ..@gp.default_gpr_config(k),
+        alpha_per_sample: Some([0.01, 0.02, 0.03, 0.04, 0.015]),
+        optimize_hyperparams: false,
+      },
+    ) {
+    Ok(m) => m
+    Err(e) => fail(e.message())
+  }
+  assert_near(
+    updated.log_marginal_likelihood,
+    batch.log_marginal_likelihood,
+    1.0e-13,
+  )
+  assert_certified_gp(@gp.audit_gp(updated))
+}
+
+///|
+test "gpr: fixed-parameter box bounds (lo == hi) lock selected hyperparameters during L-BFGS-B" {
+  let x = [[0.0], [0.25], [0.5], [0.75], [1.0]]
+  let y = [1.0, 0.2, -0.6, 0.1, 1.4]
+  let k = @gp.constant_kernel(2.0) * @gp.rbf(0.5) + @gp.white_kernel(0.01)
+  let locked_log_w = @math.ln(0.01)
+  let bounds = [
+    (@math.ln(1.0e-3), @math.ln(1.0e3)),
+    (@math.ln(1.0e-3), @math.ln(1.0e2)),
+    (locked_log_w, locked_log_w),
+  ]
+  let model = match
+    @gp.gpr_fit(x, y, {
+      ..@gp.default_gpr_config(k),
+      bounds: Some(bounds),
+      n_restarts: 2,
+    }) {
+    Ok(m) => m
+    Err(e) => fail(e.message())
+  }
+  let th = match @gp.kernel_get_log_theta(model.kernel) {
+    Ok(t) => t
+    Err(e) => fail(e.message())
+  }
+  assert_near(th[2], locked_log_w, 1.0e-12)
+  assert_certified_gp(@gp.audit_gp(model))
+}

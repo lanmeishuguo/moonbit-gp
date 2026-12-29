@@ -14,6 +14,7 @@ pub(all) enum Kernel {
   WhiteKernel(Double)
   SumKernel(Kernel, Kernel)
   ProductKernel(Kernel, Kernel)
+  ExpKernel(Kernel, Double)
 }
 
 ///|
@@ -107,6 +108,39 @@ pub fn product_kernel(k1 : Kernel, k2 : Kernel) -> Kernel {
 }
 
 ///|
+/// Exponentiation kernel combinator k ^ exponent (mirrors `sklearn` `Exponentiation`, e.g. polynomial kernels).
+pub fn pow_kernel(k : Kernel, exponent : Double) -> Kernel {
+  ExpKernel(k, exponent)
+}
+
+///|
+fn eval_kernel_pow(base : Double, p : Double) -> Double {
+  if p == 1.0 {
+    return base
+  }
+  if p == 2.0 {
+    return base * base
+  }
+  if p == 3.0 {
+    return base * base * base
+  }
+  if p >= 0.0 && p <= 100.0 && p == p.floor() {
+    let mut n = p.to_int()
+    let mut res = 1.0
+    let mut b = base
+    while n > 0 {
+      if (n & 1) == 1 {
+        res = res * b
+      }
+      b = b * b
+      n = n >> 1
+    }
+    return res
+  }
+  @math.pow(base, p)
+}
+
+///|
 pub impl Add for Kernel with fn add(self, other) {
   SumKernel(self, other)
 }
@@ -155,7 +189,8 @@ pub fn kernel_to_string(k : Kernel) -> String {
         | DotProduct(_)
         | ConstantKernel(_)
         | WhiteKernel(_)
-        | ProductKernel(_, _) => kernel_to_string(a)
+        | ProductKernel(_, _)
+        | ExpKernel(_, _) => kernel_to_string(a)
       }
       let sb_str = match b {
         SumKernel(_, _) => "(" + kernel_to_string(b) + ")"
@@ -168,9 +203,26 @@ pub fn kernel_to_string(k : Kernel) -> String {
         | DotProduct(_)
         | ConstantKernel(_)
         | WhiteKernel(_)
-        | ProductKernel(_, _) => kernel_to_string(b)
+        | ProductKernel(_, _)
+        | ExpKernel(_, _) => kernel_to_string(b)
       }
       sa + " * " + sb_str
+    }
+    ExpKernel(inner, p) => {
+      let si = match inner {
+        SumKernel(_, _) | ProductKernel(_, _) | ExpKernel(_, _) =>
+          "(" + kernel_to_string(inner) + ")"
+        RBF(_)
+        | Matern12(_)
+        | Matern32(_)
+        | Matern52(_)
+        | RationalQuadratic(_, _)
+        | Periodic(_, _)
+        | DotProduct(_)
+        | ConstantKernel(_)
+        | WhiteKernel(_) => kernel_to_string(inner)
+      }
+      si + " ^ " + p.to_string()
     }
   }
 }
@@ -195,6 +247,7 @@ pub fn kernel_num_params(k : Kernel) -> Int32 {
     WhiteKernel(_) => 1
     SumKernel(a, b) => kernel_num_params(a) + kernel_num_params(b)
     ProductKernel(a, b) => kernel_num_params(a) + kernel_num_params(b)
+    ExpKernel(inner, _) => kernel_num_params(inner)
   }
 }
 
@@ -314,6 +367,14 @@ pub fn kernel_validate(k : Kernel, n_features : Int32) -> Result[Unit, GpError] 
         Err(e) => Err(e)
         Ok(_) => kernel_validate(b, n_features)
       }
+    ExpKernel(inner, p) => {
+      if !p.is_finite() || p <= 0.0 {
+        return Err(
+          InvalidHyperparameter("ExpKernel exponent must be finite and > 0"),
+        )
+      }
+      kernel_validate(inner, n_features)
+    }
   }
 }
 
@@ -371,6 +432,7 @@ fn append_param_names(k : Kernel, prefix : String, out : Array[String]) -> Unit 
       append_param_names(a, prefix + "k1.", out)
       append_param_names(b, prefix + "k2.", out)
     }
+    ExpKernel(inner, _) => append_param_names(inner, prefix + "exp.", out)
   }
 }
 
@@ -457,6 +519,14 @@ fn append_log_theta(k : Kernel, out : Array[Double]) -> Result[Unit, GpError] {
         Err(e) => Err(e)
         Ok(_) => append_log_theta(b, out)
       }
+    ExpKernel(inner, p) => {
+      if !p.is_finite() || p <= 0.0 {
+        return Err(
+          InvalidHyperparameter("ExpKernel exponent must be finite and > 0"),
+        )
+      }
+      append_log_theta(inner, out)
+    }
   }
 }
 
@@ -612,6 +682,11 @@ fn set_log_theta_at(
             Ok((nb, off2)) => Ok((ProductKernel(na, nb), off2))
           }
       }
+    ExpKernel(inner, p) =>
+      match set_log_theta_at(inner, log_theta, offset) {
+        Err(e) => Err(e)
+        Ok((ni, off1)) => Ok((ExpKernel(ni, p), off1))
+      }
   }
 }
 
@@ -675,6 +750,7 @@ fn append_default_bounds(k : Kernel, out : Array[(Double, Double)]) -> Unit {
       append_default_bounds(a, out)
       append_default_bounds(b, out)
     }
+    ExpKernel(inner, _) => append_default_bounds(inner, out)
   }
 }
 
@@ -775,6 +851,8 @@ pub fn kernel_eval_pair(
     ProductKernel(a, b) =>
       kernel_eval_pair(a, x1, x2, same_sample) *
       kernel_eval_pair(b, x1, x2, same_sample)
+    ExpKernel(inner, p) =>
+      eval_kernel_pow(kernel_eval_pair(inner, x1, x2, same_sample), p)
   }
 }
 
@@ -1153,6 +1231,31 @@ fn eval_k_and_grad_internal(
         let gp = Array::make(nn, 0.0)
         for idx = 0; idx < nn; idx = idx + 1 {
           gp[idx] = ka[idx] * gb[p][idx]
+        }
+        grads.push(gp)
+      }
+      (kmat, grads)
+    }
+    ExpKernel(inner, p) => {
+      let (ki, gi) = eval_k_and_grad_internal(inner, x, n, d)
+      let kmat = Array::make(nn, 0.0)
+      let deriv_mult = Array::make(nn, 0.0)
+      for idx = 0; idx < nn; idx = idx + 1 {
+        let v = ki[idx]
+        kmat[idx] = eval_kernel_pow(v, p)
+        deriv_mult[idx] = if p == 1.0 {
+          1.0
+        } else if v == 0.0 && p > 1.0 {
+          0.0
+        } else {
+          p * eval_kernel_pow(v, p - 1.0)
+        }
+      }
+      let grads : Array[Array[Double]] = []
+      for m = 0; m < gi.length(); m = m + 1 {
+        let gp = Array::make(nn, 0.0)
+        for idx = 0; idx < nn; idx = idx + 1 {
+          gp[idx] = deriv_mult[idx] * gi[m][idx]
         }
         grads.push(gp)
       }

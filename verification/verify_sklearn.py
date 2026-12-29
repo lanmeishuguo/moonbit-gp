@@ -18,6 +18,7 @@ from sklearn.gaussian_process.kernels import (
     ConstantKernel,
     DotProduct,
     ExpSineSquared,
+    Exponentiation,
     Matern,
     RBF,
     RationalQuadratic,
@@ -60,8 +61,8 @@ def canonical_mbt_param_name(name: str) -> str:
     parts = name.split(".")
     prefixes: list[str] = []
     idx = 0
-    while idx < len(parts) and parts[idx] in ("k1", "k2"):
-        prefixes.append(parts[idx])
+    while idx < len(parts) and parts[idx] in ("k1", "k2", "exp"):
+        prefixes.append("kernel" if parts[idx] == "exp" else parts[idx])
         idx += 1
     rem = parts[idx:]
     if len(rem) == 2 and rem[0] == "constant" and rem[1] == "value":
@@ -93,15 +94,18 @@ def main() -> int:
     y = np.array([1.2, 0.4, -0.8, -1.5, 0.6, 2.3], dtype=np.float64)
     alpha = 1e-8
 
+    het_alpha = [0.005, 0.04, 0.01, 0.08, 0.02, 0.03]
     cases = [
-        ("Constant(1.5) * RBF(0.8) + White(0.02)", ConstantKernel(1.5) * RBF(0.8) + WhiteKernel(0.02), False, X2, X2_test),
-        ("Constant(1.2) * RBF(0.5, 1.3) + White(0.01)", ConstantKernel(1.2) * RBF([0.5, 1.3]) + WhiteKernel(0.01), True, X2, X2_test),
-        ("Constant(1.0) * Matern12(0.9) + White(0.02)", ConstantKernel(1.0) * Matern(0.9, nu=0.5) + WhiteKernel(0.02), False, X2, X2_test),
-        ("Constant(1.3) * Matern32(0.6, 1.1) + White(0.02)", ConstantKernel(1.3) * Matern([0.6, 1.1], nu=1.5) + WhiteKernel(0.02), True, X2, X2_test),
-        ("Constant(1.8) * Matern52(0.7, 1.4) + White(0.01)", ConstantKernel(1.8) * Matern([0.7, 1.4], nu=2.5) + WhiteKernel(0.01), False, X2, X2_test),
-        ("Constant(1.1) * RationalQuadratic(0.9, 1.6) + White(0.02)", ConstantKernel(1.1) * RationalQuadratic(0.9, 1.6) + WhiteKernel(0.02), False, X2, X2_test),
-        ("Constant(0.9) * Periodic(0.8, 1.7) + White(0.02)", ConstantKernel(0.9) * ExpSineSquared(0.8, 1.7) + WhiteKernel(0.02), False, X1, X1_test),
-        ("DotProduct(1.1) + White(0.05)", DotProduct(1.1) + WhiteKernel(0.05), False, X2, X2_test),
+        ("Constant(1.5) * RBF(0.8) + White(0.02)", ConstantKernel(1.5) * RBF(0.8) + WhiteKernel(0.02), False, X2, X2_test, alpha),
+        ("Constant(1.2) * RBF(0.5, 1.3) + White(0.01)", ConstantKernel(1.2) * RBF([0.5, 1.3]) + WhiteKernel(0.01), True, X2, X2_test, alpha),
+        ("Constant(1.0) * Matern12(0.9) + White(0.02)", ConstantKernel(1.0) * Matern(0.9, nu=0.5) + WhiteKernel(0.02), False, X2, X2_test, alpha),
+        ("Constant(1.3) * Matern32(0.6, 1.1) + White(0.02)", ConstantKernel(1.3) * Matern([0.6, 1.1], nu=1.5) + WhiteKernel(0.02), True, X2, X2_test, alpha),
+        ("Constant(1.8) * Matern52(0.7, 1.4) + White(0.01)", ConstantKernel(1.8) * Matern([0.7, 1.4], nu=2.5) + WhiteKernel(0.01), False, X2, X2_test, alpha),
+        ("Constant(1.1) * RationalQuadratic(0.9, 1.6) + White(0.02)", ConstantKernel(1.1) * RationalQuadratic(0.9, 1.6) + WhiteKernel(0.02), False, X2, X2_test, alpha),
+        ("Constant(0.9) * Periodic(0.8, 1.7) + White(0.02)", ConstantKernel(0.9) * ExpSineSquared(0.8, 1.7) + WhiteKernel(0.02), False, X1, X1_test, alpha),
+        ("DotProduct(1.1) + White(0.05)", DotProduct(1.1) + WhiteKernel(0.05), False, X2, X2_test, alpha),
+        ("Constant(1.2) * DotProduct(1.1) ^ 2 + White(0.05)", ConstantKernel(1.2) * Exponentiation(DotProduct(1.1), 2) + WhiteKernel(0.05), False, X2, X2_test, alpha),
+        ("Constant(1.5) * Matern52(0.7, 1.2)", ConstantKernel(1.5) * Matern([0.7, 1.2], nu=2.5), False, X2, X2_test, het_alpha),
     ]
 
     max_lml_err = 0.0
@@ -109,17 +113,18 @@ def main() -> int:
     max_pred_err = 0.0
     max_cov_err = 0.0
 
-    for spec, sk_kernel, norm_y, X_case, X_test_case in cases:
+    for spec, sk_kernel, norm_y, X_case, X_test_case, case_alpha in cases:
         payload = json.dumps({
             "kernel": spec,
-            "alpha": alpha,
+            "alpha": case_alpha,
             "normalize_y": norm_y,
             "x": X_case.tolist(),
             "y": y.tolist(),
             "x_test": X_test_case.tolist(),
         }).encode("utf-8")
 
-        gpr = GaussianProcessRegressor(kernel=sk_kernel, alpha=alpha, optimizer=None, normalize_y=norm_y)
+        sk_alpha = np.array(case_alpha, dtype=np.float64) if isinstance(case_alpha, list) else case_alpha
+        gpr = GaussianProcessRegressor(kernel=sk_kernel, alpha=sk_alpha, optimizer=None, normalize_y=norm_y)
         gpr.fit(X_case, y)
         sk_lml, sk_grad = gpr.log_marginal_likelihood(gpr.kernel_.theta, eval_gradient=True)
         sk_mean, sk_cov = gpr.predict(X_test_case, return_cov=True)
@@ -167,10 +172,47 @@ def main() -> int:
     opt_eval_err = abs(mbt_opt_lml - sk_lml_at_mbt)
     assert opt_eval_err < 1e-11, f"LML evaluation mismatch at moonbit-gp optimum vs sklearn: {opt_eval_err}"
 
+    # Verify real public-domain NOAA Mauna Loa CO2 (2016-2025 -> 2026 forecast) against sklearn
+    noaa_bytes = (REPO / "examples" / "noaa_mauna_loa_co2.csv").read_bytes()
+    noaa_txt = noaa_bytes.decode("utf-8")
+    noaa_x, noaa_y, noaa_x_test, noaa_alpha_ps = [], [], [], []
+    for ln in noaa_txt.splitlines():
+        s = ln.strip()
+        if s.startswith("# TEST:"):
+            noaa_x_test.append([float(s.split(":", 1)[1].strip())])
+        elif s.startswith("# ALPHA_PER_SAMPLE:"):
+            noaa_alpha_ps = [float(v.strip()) for v in s.split(":", 1)[1].split(",")]
+        elif s and not s.startswith("#") and not s.startswith("years_since_2016"):
+            a, b = s.split(",")
+            noaa_x.append([float(a)])
+            noaa_y.append(float(b))
+    X_noaa = np.array(noaa_x, dtype=np.float64)
+    y_noaa = np.array(noaa_y, dtype=np.float64)
+    X_noaa_te = np.array(noaa_x_test, dtype=np.float64)
+    noaa_alpha = 1e-8 + np.array(noaa_alpha_ps, dtype=np.float64)
+    sk_noaa_k = (
+        ConstantKernel(100.0) * RBF(10.0)
+        + ConstantKernel(5.0) * ExpSineSquared(1.0, 1.0)
+        + ConstantKernel(1.0) * RationalQuadratic(2.0, 1.0)
+        + WhiteKernel(0.05)
+    )
+    sk_noaa = GaussianProcessRegressor(kernel=sk_noaa_k, alpha=noaa_alpha, optimizer=None, normalize_y=True).fit(X_noaa, y_noaa)
+    sk_noaa_lml, sk_noaa_grad = sk_noaa.log_marginal_likelihood(sk_noaa.kernel_.theta, eval_gradient=True)
+    sk_noaa_mean, sk_noaa_cov = sk_noaa.predict(X_noaa_te, return_cov=True)
+    mbt_noaa_lml = run_cli_json(["lml", "--stdin"], noaa_bytes)
+    mbt_noaa_pred = run_cli_json(["predict", "--stdin", "--no-opt", "--cov"], noaa_bytes)
+    noaa_lml_err = abs(mbt_noaa_lml["log_marginal_likelihood"] - float(sk_noaa_lml))
+    noaa_grad_err = float(np.max(np.abs(np.array(mbt_noaa_lml["lml_grad"]) - align_sklearn_grad(sk_noaa.kernel_, sk_noaa_grad, mbt_noaa_lml["param_names"]))))
+    noaa_mean_err = float(np.max(np.abs(np.array(mbt_noaa_pred["mean"]) - sk_noaa_mean)))
+    noaa_cov_err = float(np.max(np.abs(np.array(mbt_noaa_pred["covariance"]).reshape(6, 6) - sk_noaa_cov)))
+    assert noaa_lml_err < 1e-11 and noaa_grad_err < 1e-11 and noaa_mean_err < 1e-11 and noaa_cov_err < 1e-11, (
+        f"NOAA Mauna Loa drift vs sklearn: lml={noaa_lml_err}, grad={noaa_grad_err}, mean={noaa_mean_err}, cov={noaa_cov_err}"
+    )
+
     print(
-        f"[SKLEARN PASS] 8 kernel families verified vs scikit-learn | "
-        f"lml_err={max_lml_err:.3e} grad_err={max_grad_err:.3e} "
-        f"mean_err={max_pred_err:.3e} cov_err={max_cov_err:.3e} "
+        f"[SKLEARN PASS] {len(cases)} kernel/heteroscedastic cases + NOAA Mauna Loa CO2 verified vs scikit-learn | "
+        f"lml_err={max(max_lml_err, noaa_lml_err):.3e} grad_err={max(max_grad_err, noaa_grad_err):.3e} "
+        f"mean_err={max(max_pred_err, noaa_mean_err):.3e} cov_err={max(max_cov_err, noaa_cov_err):.3e} "
         f"mbt_opt_lml={mbt_opt_lml:.6f} sk_opt_lml={sk_opt_lml:.6f} opt_eval_err={opt_eval_err:.3e}"
     )
     return 0

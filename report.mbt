@@ -90,6 +90,11 @@ fn model_summary_map(model : GprModel) -> Map[String, Json] {
   m["y_std"] = j_num(model.y_std)
   m["normalize_y"] = j_bool(model.normalize_y)
   m["alpha"] = j_num(model.alpha_noise)
+  m["heteroscedastic"] = j_bool(model.alpha_per_sample is Some(_))
+  match model.alpha_per_sample {
+    Some(arr) => m["alpha_per_sample"] = j_num_array(arr)
+    None => ()
+  }
   m["jitter_used"] = j_num(model.jitter_used)
   m["jitter_retries"] = j_int(model.jitter_retries)
   m["log_marginal_likelihood"] = j_num(model.log_marginal_likelihood)

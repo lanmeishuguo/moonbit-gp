@@ -43,7 +43,7 @@ def main() -> int:
 
     # 1-2: --version and --help
     r = run_cli(["--version"])
-    check("version_flag", r.returncode == 0 and b"moonbit-gp 0.1.0" in r.stdout, r.stderr.decode("utf-8", "replace"))
+    check("version_flag", r.returncode == 0 and b"moonbit-gp 0.2.0" in r.stdout, r.stderr.decode("utf-8", "replace"))
     r = run_cli(["--help"])
     check("help_flag", r.returncode == 0 and b"render-html" in r.stdout)
 
@@ -205,6 +205,37 @@ def main() -> int:
         r = run_cli(["lml", str(EX / "forrester_1d.csv"), "--kernel", "Constant(2.0)*RBF(0.5)+White(0.01)", "--alpha", "1e-6"])
         j = json.loads(r.stdout.decode("utf-8")) if r.returncode == 0 else {}
         check("kernel_and_alpha_override", r.returncode == 0 and "RBF(0.5)" in j.get("kernel", ""))
+
+        # 35: P0-5 fail-closed JSON unknown semantic field rejection -> exit 2
+        bad_json = json.dumps({"x": [[0.0], [1.0]], "y": [1.0, 2.0], "x_units": "mm"}).encode("utf-8")
+        r = run_cli(["fit", "--stdin"], stdin_bytes=bad_json)
+        check("json_unknown_field_rejected_exit_2", r.returncode == 2 and b"Unsupported JSON field" in r.stderr)
+
+        # 36: ExpKernel polynomial kernel syntax '^' and '**'
+        poly_json = json.dumps({
+            "x": [[-1.0], [0.0], [1.0], [2.0]],
+            "y": [2.0, 1.0, 2.0, 5.0],
+            "kernel": "Constant(1.2) * DotProduct(1.1) ^ 2 + White(0.05)",
+        }).encode("utf-8")
+        r = run_cli(["audit", "--stdin", "--no-opt"], stdin_bytes=poly_json)
+        j = json.loads(r.stdout.decode("utf-8")) if r.returncode == 0 else {}
+        check("exp_kernel_polynomial_audit", r.returncode == 0 and j.get("certified") is True)
+
+        # 37: Heteroscedastic JSON array alpha + certified audit
+        het_json = json.dumps({
+            "x": [[0.0], [0.3], [0.7], [1.0]],
+            "y": [1.0, 1.4, 0.3, 0.9],
+            "alpha": [0.01, 0.04, 0.02, 0.09],
+            "kernel": "Constant(1.5) * Matern52(0.4)",
+        }).encode("utf-8")
+        r = run_cli(["audit", "--stdin", "--no-opt"], stdin_bytes=het_json)
+        j = json.loads(r.stdout.decode("utf-8")) if r.returncode == 0 else {}
+        check("heteroscedastic_json_alpha_audit", r.returncode == 0 and j.get("certified") is True and j["model"].get("heteroscedastic") is True)
+
+        # 38: Real public-domain NOAA Mauna Loa CO2 fixture fit, predict, and certified audit
+        r = run_cli(["audit", str(EX / "noaa_mauna_loa_co2.csv"), "--no-opt"])
+        j = json.loads(r.stdout.decode("utf-8")) if r.returncode == 0 else {}
+        check("noaa_mauna_loa_real_co2_audit", r.returncode == 0 and j.get("certified") is True and j["model"].get("n_train") == 60)
 
     print(f"[PASS] All {passed}/{total} CLI subprocess contract tests passed.")
     return 0

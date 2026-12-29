@@ -1,6 +1,6 @@
 ///|
 /// Package semantic version for `lanmeishuguo/gp`.
-pub const GP_VERSION : String = "0.1.0"
+pub const GP_VERSION : String = "0.2.0"
 
 ///|
 /// JSON output schema version emitted by all structured report serializers and CLI commands.
@@ -18,6 +18,7 @@ pub fn fit_dataset(
   let cfg : GprConfig = {
     kernel: ds.kernel,
     alpha: ds.alpha,
+    alpha_per_sample: ds.alpha_per_sample,
     normalize_y: ds.normalize_y,
     optimize_hyperparams,
     n_restarts,

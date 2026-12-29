@@ -12,7 +12,15 @@ All MoonBit source files (`*.mbt`, `cmd/*`, `js/*`), Node.js CLI wrapper (`tools
 | `examples/mauna_loa_periodic.csv` | Synthetic trend + annual seasonality series ($y(t) = 315 + 1.4 t + 0.018 t^2 + 2.8 \sin(2\pi t) + 0.7 \cos(4\pi t)$) designed to exercise composite `RBF + Periodic + White` kernels | Original synthetic fixture (Apache-2.0) |
 | `examples/sensor_calibration_ard.json` | Synthetic 3D sensor response where dimension 2 has short lengthscale, dimension 1 moderate lengthscale, and dimension 3 is an irrelevant dummy coordinate to validate ARD lengthscale discovery | Original synthetic fixture (Apache-2.0) |
 
-## Tier 2 — Mathematical Literature Benchmark Functions (Uncopyrightable Mathematical Formulas, Independently Evaluated)
+## Tier 2 — Public Domain Scientific Measurements & Uncopyrightable Mathematical Formulas
+
+### 2A. U.S. Federal Government Public Domain Observational Data (17 U.S.C. § 105)
+
+| Artifact | Authoritative Source & Legal Basis | Scope in Repository |
+|---|---|---|
+| `examples/noaa_mauna_loa_co2.csv` | **NOAA Global Monitoring Laboratory (GML)**, Mauna Loa Observatory Monthly Mean Atmospheric CO₂ (`https://gml.noaa.gov/webdata/ccgg/trends/co2/co2_mm_mlo.csv`, Dr. Xin Lan, NOAA/GML & Dr. Ralph Keeling, Scripps Institution of Oceanography). Work of the U.S. Federal Government, **Public Domain** under **17 U.S.C. § 105** and explicitly released freely for public/scientific use. | Real bi-monthly observations from `2016.0417`–`2025.8750` (60 training points with authentic per-sample measurement variances `unc^2`) plus 6 held-out real `2026` observations (`2026.0417`–`2026.8750`) used to validate composite GP forecasting (`Constant*RBF + Constant*Periodic + Constant*RationalQuadratic + White`) and `scikit-learn` parity. |
+
+### 2B. Mathematical Literature Benchmark Functions (Uncopyrightable Mathematical Formulas, Independently Evaluated)
 
 The following classic open-literature optimization test functions are mathematical equations published in academic literature; all coordinate samples in `examples/` and analytical implementations in `bo.mbt` are independently computed from the published equations:
 

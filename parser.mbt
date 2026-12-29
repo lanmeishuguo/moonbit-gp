@@ -6,6 +6,7 @@ pub(all) struct GpDataset {
   x_test : Array[Array[Double]]
   kernel : Kernel
   alpha : Double
+  alpha_per_sample : Array[Double]?
   normalize_y : Bool
   x_unit : String
   y_unit : String
@@ -165,10 +166,13 @@ pub fn parse_x_unit_scale(
     "um" | "micrometer" | "micrometers" => Ok(1.0e-6)
     "km" | "kilometer" | "kilometers" => Ok(1000.0)
     "in" | "inch" | "inches" => Ok(0.0254)
+    "ft" | "foot" | "feet" => Ok(0.3048)
     "s" | "sec" | "second" | "seconds" => Ok(1.0)
     "ms" | "millisecond" | "milliseconds" => Ok(0.001)
+    "us" | "microsecond" | "microseconds" => Ok(1.0e-6)
     "hz" => Ok(1.0)
     "khz" => Ok(1000.0)
+    "mhz" => Ok(1.0e6)
     "year" | "yr" | "years" | "dimensionless" | "none" | "1" => Ok(1.0)
     _ =>
       Err(
@@ -176,7 +180,7 @@ pub fn parse_x_unit_scale(
           line,
           "Unsupported X_UNIT '" +
           unit_raw +
-          "'; supported: m, cm, mm, um, km, in, s, ms, hz, khz, year, dimensionless",
+          "'; supported: m, cm, mm, um, km, in, ft, s, ms, us, hz, khz, mhz, year, dimensionless",
         ),
       )
   }
@@ -192,10 +196,15 @@ pub fn parse_y_unit_scale(
   match u {
     "v" | "volt" | "volts" => Ok(1.0)
     "mv" | "millivolt" | "millivolts" => Ok(0.001)
+    "uv" | "microvolt" | "microvolts" => Ok(1.0e-6)
     "kv" | "kilovolt" | "kilovolts" => Ok(1000.0)
     "pa" => Ok(1.0)
     "kpa" => Ok(1000.0)
     "mpa" => Ok(1.0e6)
+    "bar" => Ok(1.0e5)
+    "kg" | "kilogram" | "kilograms" => Ok(1.0)
+    "g" | "gram" | "grams" => Ok(0.001)
+    "mg" | "milligram" | "milligrams" => Ok(1.0e-6)
     "ppm" | "db" | "k" | "c" | "dimensionless" | "none" | "1" => Ok(1.0)
     _ =>
       Err(
@@ -203,7 +212,7 @@ pub fn parse_y_unit_scale(
           line,
           "Unsupported Y_UNIT '" +
           unit_raw +
-          "'; supported: v, mv, kv, pa, kpa, mpa, ppm, db, k, c, dimensionless",
+          "'; supported: v, mv, uv, kv, pa, kpa, mpa, bar, kg, g, mg, ppm, db, k, c, dimensionless",
         ),
       )
   }
@@ -215,6 +224,7 @@ priv enum KTok {
   Num(Double)
   Plus
   Star
+  Caret
   LParen
   RParen
   Comma
@@ -235,7 +245,15 @@ fn tokenize_kernel(spec : String) -> Result[Array[KTok], GpError] {
       toks.push(Plus)
       i = i + 1
     } else if ch == '*' {
-      toks.push(Star)
+      if i + 1 < n && chars[i + 1] == '*' {
+        toks.push(Caret)
+        i = i + 2
+      } else {
+        toks.push(Star)
+        i = i + 1
+      }
+    } else if ch == '^' {
+      toks.push(Caret)
       i = i + 1
     } else if ch == '(' {
       toks.push(LParen)
@@ -339,7 +357,7 @@ fn KParser::parse_args(self : KParser) -> Result[Array[Double], GpError] {
   while true {
     match self.advance() {
       Num(v) => args.push(v)
-      Ident(_) | Plus | Star | LParen | RParen | Comma | Eof =>
+      Ident(_) | Plus | Star | Caret | LParen | RParen | Comma | Eof =>
         return Err(
           ParseError(1, "Expected numeric argument inside kernel(...)"),
         )
@@ -352,7 +370,7 @@ fn KParser::parse_args(self : KParser) -> Result[Array[Double], GpError] {
         let _ = self.advance()
         break
       }
-      Ident(_) | Num(_) | Plus | Star | LParen | Eof =>
+      Ident(_) | Num(_) | Plus | Star | Caret | LParen | Eof =>
         return Err(ParseError(1, "Expected ',' or ')' in kernel argument list"))
     }
   }
@@ -466,8 +484,40 @@ fn KParser::parse_primary(self : KParser) -> Result[Kernel, GpError] {
 }
 
 ///|
-fn KParser::parse_prod(self : KParser) -> Result[Kernel, GpError] {
+fn KParser::parse_pow(self : KParser) -> Result[Kernel, GpError] {
   let mut left = match self.parse_primary() {
+    Err(e) => return Err(e)
+    Ok(k) => k
+  }
+  while true {
+    match self.peek() {
+      Caret => {
+        let _ = self.advance()
+        match self.advance() {
+          Num(exp_val) => {
+            let k = ExpKernel(left, exp_val)
+            if kernel_validate(k, 0) is Err(e) {
+              return Err(e)
+            }
+            left = k
+          }
+          Ident(_) | Plus | Star | Caret | LParen | RParen | Comma | Eof =>
+            return Err(
+              ParseError(
+                1, "Expected positive numeric exponent after '^' or '**'",
+              ),
+            )
+        }
+      }
+      Ident(_) | Num(_) | Plus | Star | LParen | RParen | Comma | Eof => break
+    }
+  }
+  Ok(left)
+}
+
+///|
+fn KParser::parse_prod(self : KParser) -> Result[Kernel, GpError] {
+  let mut left = match self.parse_pow() {
     Err(e) => return Err(e)
     Ok(k) => k
   }
@@ -475,13 +525,13 @@ fn KParser::parse_prod(self : KParser) -> Result[Kernel, GpError] {
     match self.peek() {
       Star => {
         let _ = self.advance()
-        let right = match self.parse_primary() {
+        let right = match self.parse_pow() {
           Err(e) => return Err(e)
           Ok(k) => k
         }
         left = ProductKernel(left, right)
       }
-      Ident(_) | Num(_) | Plus | LParen | RParen | Comma | Eof => break
+      Ident(_) | Num(_) | Plus | Caret | LParen | RParen | Comma | Eof => break
     }
   }
   Ok(left)
@@ -503,7 +553,7 @@ fn KParser::parse_sum(self : KParser) -> Result[Kernel, GpError] {
         }
         left = SumKernel(left, right)
       }
-      Ident(_) | Num(_) | Star | LParen | RParen | Comma | Eof => break
+      Ident(_) | Num(_) | Star | Caret | LParen | RParen | Comma | Eof => break
     }
   }
   Ok(left)
@@ -717,6 +767,7 @@ fn apply_physical_scaling(
   y_raw : Array[Double],
   x_test_raw : Array[Array[Double]],
   bounds_raw : Array[(Double, Double)]?,
+  alpha_per_sample_raw : Array[Double]?,
   x_unit_scale : Double,
   x_explicit_scale : Array[Double]?,
   y_total_scale : Double,
@@ -727,6 +778,7 @@ fn apply_physical_scaling(
     Array[Double],
     Array[Array[Double]],
     Array[(Double, Double)]?,
+    Array[Double]?,
     Array[Double],
   ),
   GpError,
@@ -818,7 +870,42 @@ fn apply_physical_scaling(
       Some(out)
     }
   }
-  Ok((x_scaled, y_scaled, x_test_scaled, bounds_scaled, eff_x_scale))
+  let alpha_per_sample_scaled : Array[Double]? = match alpha_per_sample_raw {
+    None => None
+    Some(arr) => {
+      if arr.length() != n {
+        return Err(
+          DimensionMismatch(
+            "ALPHA_PER_SAMPLE length (" +
+            arr.length().to_string() +
+            ") does not match sample count (" +
+            n.to_string() +
+            ")",
+          ),
+        )
+      }
+      let y_var_scale = y_total_scale * y_total_scale
+      let out = Array::make(n, 0.0)
+      for i = 0; i < n; i = i + 1 {
+        if !arr[i].is_finite() || arr[i] < 0.0 {
+          return Err(
+            ParseError(
+              line,
+              "ALPHA_PER_SAMPLE[" + i.to_string() + "] must be finite and >= 0",
+            ),
+          )
+        }
+        out[i] = arr[i] * y_var_scale
+      }
+      Some(out)
+    }
+  }
+  Ok(
+    (
+      x_scaled, y_scaled, x_test_scaled, bounds_scaled, alpha_per_sample_scaled,
+      eff_x_scale,
+    ),
+  )
 }
 
 ///|
@@ -829,6 +916,7 @@ fn parse_gp_csv(text : String, encoding : String) -> Result[GpDataset, GpError] 
   let x_test_raw : Array[Array[Double]] = []
   let mut kernel : Kernel = ProductKernel(ConstantKernel(1.0), Matern52([1.0]))
   let mut alpha = 1.0e-10
+  let mut alpha_per_sample_raw : Array[Double]? = None
   let mut normalize_y = false
   let mut x_unit = "dimensionless"
   let mut y_unit = "dimensionless"
@@ -876,6 +964,26 @@ fn parse_gp_csv(text : String, encoding : String) -> Result[GpDataset, GpError] 
                       alpha = a
                     }
                 }
+              "ALPHA_PER_SAMPLE" => {
+                let parts = split_char(val, ',')
+                let arr : Array[Double] = []
+                for p = 0; p < parts.length(); p = p + 1 {
+                  match parse_finite_double(parts[p], line_no) {
+                    Err(e) => return Err(e)
+                    Ok(v) =>
+                      if v < 0.0 {
+                        return Err(
+                          ParseError(
+                            line_no, "ALPHA_PER_SAMPLE values must be >= 0",
+                          ),
+                        )
+                      } else {
+                        arr.push(v)
+                      }
+                  }
+                }
+                alpha_per_sample_raw = Some(arr)
+              }
               "NORMALIZE_Y" => {
                 let lv = to_lower_ascii(val)
                 if lv == "true" || lv == "1" {
@@ -1031,10 +1139,10 @@ fn parse_gp_csv(text : String, encoding : String) -> Result[GpDataset, GpError] 
     return Err(ParseError(1, "CSV dataset contains zero data rows"))
   }
   let y_total_scale = y_unit_scale * y_explicit_scale
-  let (x, y, x_test, bounds, eff_x_scale) = match
+  let (x, y, x_test, bounds, alpha_per_sample, eff_x_scale) = match
     apply_physical_scaling(
-      x_raw, y_raw, x_test_raw, bounds_raw, x_unit_scale, x_explicit_scale, y_total_scale,
-      1,
+      x_raw, y_raw, x_test_raw, bounds_raw, alpha_per_sample_raw, x_unit_scale, x_explicit_scale,
+      y_total_scale, 1,
     ) {
     Err(e) => return Err(e)
     Ok(res) => res
@@ -1048,6 +1156,7 @@ fn parse_gp_csv(text : String, encoding : String) -> Result[GpDataset, GpError] 
     x_test,
     kernel,
     alpha,
+    alpha_per_sample,
     normalize_y,
     x_unit,
     y_unit,
@@ -1133,6 +1242,28 @@ fn json_vector(j : Json, field : String) -> Result[Array[Double], GpError] {
 }
 
 ///|
+fn is_allowed_json_field(key : String) -> Bool {
+  match key {
+    "x"
+    | "y"
+    | "x_test"
+    | "kernel"
+    | "alpha"
+    | "alpha_per_sample"
+    | "normalize_y"
+    | "x_unit"
+    | "y_unit"
+    | "x_scale"
+    | "y_scale"
+    | "bounds"
+    | "direction"
+    | "acquisition"
+    | "title" => true
+    _ => false
+  }
+}
+
+///|
 fn parse_gp_json(
   text : String,
   encoding : String,
@@ -1145,6 +1276,12 @@ fn parse_gp_json(
   let obj = match root {
     Object(m) => m
     _ => return Err(ParseError(1, "GP JSON root must be an object"))
+  }
+  // Fail-closed: reject any unrecognized semantic JSON field (prevents silent unit/mode typos)
+  for key, _ in obj {
+    if !is_allowed_json_field(key) {
+      return Err(ParseError(1, "Unsupported JSON field '" + key + "'"))
+    }
   }
   let x_raw = match obj.get("x") {
     Some(jx) =>
@@ -1181,7 +1318,28 @@ fn parse_gp_json(
     None => ()
   }
   let mut alpha = 1.0e-10
+  let mut alpha_per_sample_raw : Array[Double]? = None
+  let mut alpha_was_array = false
   match obj.get("alpha") {
+    Some(Array(arr)) => {
+      let vec : Array[Double] = []
+      for i = 0; i < arr.length(); i = i + 1 {
+        match json_number(arr[i], "alpha") {
+          Err(e) => return Err(e)
+          Ok(v) =>
+            if v < 0.0 {
+              return Err(
+                ParseError(1, "JSON array field 'alpha' entries must be >= 0"),
+              )
+            } else {
+              vec.push(v)
+            }
+        }
+      }
+      alpha = 0.0
+      alpha_per_sample_raw = Some(vec)
+      alpha_was_array = true
+    }
     Some(ja) =>
       match json_number(ja, "alpha") {
         Err(e) => return Err(e)
@@ -1191,6 +1349,33 @@ fn parse_gp_json(
           } else {
             alpha = a
           }
+      }
+    None => ()
+  }
+  match obj.get("alpha_per_sample") {
+    Some(japs) =>
+      if alpha_was_array {
+        return Err(
+          ParseError(
+            1, "Cannot specify both array 'alpha' and 'alpha_per_sample'",
+          ),
+        )
+      } else {
+        match json_vector(japs, "alpha_per_sample") {
+          Err(e) => return Err(e)
+          Ok(vec) => {
+            for i = 0; i < vec.length(); i = i + 1 {
+              if vec[i] < 0.0 {
+                return Err(
+                  ParseError(
+                    1, "JSON field 'alpha_per_sample' entries must be >= 0",
+                  ),
+                )
+              }
+            }
+            alpha_per_sample_raw = Some(vec)
+          }
+        }
       }
     None => ()
   }
@@ -1343,10 +1528,10 @@ fn parse_gp_json(
     None => ()
   }
   let y_total_scale = y_unit_scale * y_explicit_scale
-  let (x, y, x_test, bounds, eff_x_scale) = match
+  let (x, y, x_test, bounds, alpha_per_sample, eff_x_scale) = match
     apply_physical_scaling(
-      x_raw, y_raw, x_test_raw, bounds_raw, x_unit_scale, x_explicit_scale, y_total_scale,
-      1,
+      x_raw, y_raw, x_test_raw, bounds_raw, alpha_per_sample_raw, x_unit_scale, x_explicit_scale,
+      y_total_scale, 1,
     ) {
     Err(e) => return Err(e)
     Ok(res) => res
@@ -1360,6 +1545,7 @@ fn parse_gp_json(
     x_test,
     kernel,
     alpha,
+    alpha_per_sample,
     normalize_y,
     x_unit,
     y_unit,

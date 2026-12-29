@@ -89,8 +89,18 @@ fn compute_naive_loocv_for_index(
     Ok(k) => k
   }
   let diag_add = model.alpha_noise + model.jitter_used
-  for i = 0; i < m; i = i + 1 {
-    k_sub[i * m + i] = k_sub[i * m + i] + diag_add
+  let mut sub_row = 0
+  for i = 0; i < n; i = i + 1 {
+    if i != leave_idx {
+      let extra_i = match model.alpha_per_sample {
+        Some(arr) => arr[i]
+        None => 0.0
+      }
+      k_sub[sub_row * m + sub_row] = k_sub[sub_row * m + sub_row] +
+        diag_add +
+        extra_i
+      sub_row = sub_row + 1
+    }
   }
   let l_sub = match cholesky_decompose(k_sub, m) {
     Err(e) => return Err(e)
@@ -117,13 +127,18 @@ fn compute_naive_loocv_for_index(
   for i = 0; i < m; i = i + 1 {
     v_norm2 = v_norm2 + v[i] * v[i]
   }
+  let leave_extra = match model.alpha_per_sample {
+    Some(arr) => arr[leave_idx]
+    None => 0.0
+  }
   let k_ii = kernel_eval_pair(
       model.kernel,
       model.x_train[leave_idx],
       model.x_train[leave_idx],
       true,
     ) +
-    diag_add
+    diag_add +
+    leave_extra
   let var_norm = k_ii - v_norm2
   let mu_orig = model.y_mean + model.y_std * mu_norm
   let var_orig = model.y_std * model.y_std * var_norm
@@ -164,6 +179,9 @@ pub fn audit_gp(
     state_ok = false
     state_detail = e.message()
   } else if validate_vector_y(model.y_train, n) is Err(e) {
+    state_ok = false
+    state_detail = e.message()
+  } else if validate_alpha_per_sample(model.alpha_per_sample, n) is Err(e) {
     state_ok = false
     state_detail = e.message()
   } else {
@@ -239,7 +257,11 @@ pub fn audit_gp(
     Ok(k_mat) => {
       let k_reg = copy_vector(k_mat)
       for i = 0; i < n; i = i + 1 {
-        k_reg[i * n + i] = k_reg[i * n + i] + diag_add
+        let extra_i = match model.alpha_per_sample {
+          Some(arr) => arr[i]
+          None => 0.0
+        }
+        k_reg[i * n + i] = k_reg[i * n + i] + diag_add + extra_i
       }
       let llt = lower_mul_transpose(model.chol_l, n)
       let diff = Array::make(n * n, 0.0)
@@ -345,6 +367,7 @@ pub fn audit_gp(
         model.x_train,
         model.y_train,
         alpha_noise=eff_alpha,
+        alpha_per_sample=model.alpha_per_sample,
         normalize_y=model.normalize_y,
       ) {
       Err(e) => {
@@ -435,6 +458,7 @@ pub fn audit_gp(
                     model.x_train,
                     model.y_train,
                     alpha_noise=eff_alpha,
+                    alpha_per_sample=model.alpha_per_sample,
                     normalize_y=model.normalize_y,
                   ) {
                   Err(e) => {
@@ -450,6 +474,7 @@ pub fn audit_gp(
                     model.x_train,
                     model.y_train,
                     alpha_noise=eff_alpha,
+                    alpha_per_sample=model.alpha_per_sample,
                     normalize_y=model.normalize_y,
                   ) {
                   Err(e) => {

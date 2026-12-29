@@ -13,13 +13,13 @@ Runs identically across **`js`**, **`wasm-gc`**, and **`native`** with **`0.000e
 ## Highlights & Engineering Guarantees
 
 - **Composable Kernel Algebra with Exact Analytical Gradients (`kernel.mbt`)**:
-  9 covariance kernels (`RBF`, `Matern12`, `Matern32`, `Matern52` — all supporting isotropic & ARD anisotropic lengthscales — plus `RationalQuadratic`, `Periodic`/`ExpSineSquared`, `DotProduct`, `ConstantKernel`, and `WhiteKernel`) combined freely with `SumKernel` (`+`) and `ProductKernel` (`*`). Exact log-hyperparameter gradients $\partial K / \partial \log \theta_p$ verified against NumPy to **`8.882e-16`**.
-- **Numerically Stable Cholesky Inference, L-BFGS-B & Closed-Form LOOCV (`gpr.mbt`, `optimize.mbt`)**:
-  Exact Cholesky decomposition with adaptive jitter diagnostics, exact Log Marginal Likelihood (LML) and analytical gradient $\nabla_{\log\theta}\log p(y\mid X,\theta)$, multi-start box-constrained **Projected L-BFGS-B**, full posterior covariance & deterministic Cholesky sample trajectories, and exact $O(N^3)$ closed-form **Leave-One-Out Cross-Validation (LOOCV)** via Rasmussen & Williams Eq. 5.12 (verified against SciPy to **`2.501e-12`**).
+  9 covariance kernels (`RBF`, `Matern12`, `Matern32`, `Matern52` — all supporting isotropic & ARD anisotropic lengthscales — plus `RationalQuadratic`, `Periodic`/`ExpSineSquared`, `DotProduct`, `ConstantKernel`, and `WhiteKernel`) combined freely with `SumKernel` (`+`), `ProductKernel` (`*`), and `ExpKernel` (`^` / `**`, mirroring `scikit-learn` `Exponentiation` for polynomial kernels). Exact log-hyperparameter gradients $\partial K / \partial \log \theta_p$ verified against NumPy across 15 cases to **`8.882e-16`**.
+- **Numerically Stable Cholesky Inference, Heteroscedastic Noise, L-BFGS-B & Closed-Form LOOCV (`gpr.mbt`, `optimize.mbt`)**:
+  Exact Cholesky decomposition with adaptive jitter diagnostics, scalar `alpha` AND heteroscedastic per-sample observation variance `alpha_per_sample`, exact Log Marginal Likelihood (LML) and analytical gradient $\nabla_{\log\theta}\log p(y\mid X,\theta)$, multi-start box-constrained **Projected L-BFGS-B** (including fixed-parameter `lo == hi` locking), full posterior covariance, prior & posterior deterministic sampling (`gpr_sample_prior`, `gpr_sample_posterior`), held-out calibration metrics (`gpr_evaluate`: RMSE/MAE/$R^2$/NLPD/95% CI coverage), online incremental conditioning (`gpr_update`), and exact $O(N^3)$ closed-form **Leave-One-Out Cross-Validation (LOOCV)** via Rasmussen & Williams Eq. 5.12 (verified against SciPy to **`2.501e-12`**).
 - **Bayesian Optimization Engine (`bo.mbt`)**:
   Closed-form **`EI`**, numerically stable **`LogEI`** (Ament et al. 2023, evaluated via an exact cancellation-free Mills continued fraction that remains finite and monotonic even at $z = -100$), **`UCB`**, **`PI`**, deterministic **Thompson Sampling**, and parallel **Batch `q-EI` (Kriging Believer)**. Verified on Forrester 1D, Branin-Hoo 2D, Himmelblau 2D, and Hartmann 3D.
 - **Fail-Closed Real-World I/O & Unit/Encoding Invariance (`encoding.mbt`, `parser.mbt`)**:
-  Pure-MoonBit strict `Bytes` decoder supporting UTF-8, UTF-8 BOM, UTF-16 LE BOM, and UTF-16 BE BOM under a hard `16 MiB` (`MAX_INPUT_BYTES`) cap — failing closed on overlong UTF-8, lone surrogates, odd-length UTF-16, UTF-32 BOM, and NUL bytes. Physical `# X_UNIT:` / `# Y_UNIT:` / `# X_SCALE:` / `# Y_SCALE:` directives normalize into canonical SI coordinates (`m/v` vs `mm/mv` drift **`2.842e-13`**; UTF-8 vs UTF-16 LE BOM drift **`0.000e+00`**).
+  Pure-MoonBit strict `Bytes` decoder supporting UTF-8, UTF-8 BOM, UTF-16 LE BOM, and UTF-16 BE BOM under a hard `16 MiB` (`MAX_INPUT_BYTES`) cap — failing closed on overlong UTF-8, lone surrogates, odd-length UTF-16, UTF-32 BOM, NUL bytes, unknown `# DIRECTIVE:` headers, and unknown top-level JSON fields. Physical `# X_UNIT:` / `# Y_UNIT:` / `# X_SCALE:` / `# Y_SCALE:` directives normalize into canonical SI coordinates — including scaling heteroscedastic `# ALPHA_PER_SAMPLE:` variances by $y_{\text{scale}}^2$ (`m/v` vs `mm/mv` drift **`2.842e-13`**; UTF-8 vs UTF-16 LE BOM drift **`0.000e+00`**).
 - **Independent Audit Certificates & P0-5 Tamper Detection (`audit.mbt`)**:
   `audit_gp` and `audit_bo` independently verify Cholesky reconstruction $\|L L^T - (K+\alpha I)\|_F$, Higham/LAPACK linear-solve backward error, LML recomputation, analytical vs finite-difference gradients, naive leave-one-out vs closed-form LOOCV identity, and Jacobi minimum eigenvalues of posterior covariance $\Sigma_*$ — catching all 6 P0-5 numerical tamper controls fail-closed.
 - **Zero Static Safety Violations**:
@@ -74,6 +74,7 @@ All kernels support recursive composition via `+` (`SumKernel`) and `*` (`Produc
 | `WhiteKernel` | $\sigma_w^2 \delta_{ij}$ (self-covariance diagonal only) | $\sigma_w^2$ | Scalar | `White(1e-4)` |
 | `SumKernel` | $k_1(x,x') + k_2(x,x')$ | Concatenated | Recursive | `k1 + k2` |
 | `ProductKernel` | $k_1(x,x') \cdot k_2(x,x')$ | Concatenated | Recursive | `k1 * k2` |
+| `ExpKernel` | $(k(x,x'))^p$ ($p > 0$) | Inner params | Recursive | `k ^ 2` / `k ** 2` |
 
 where $r = \sqrt{\sum_{d=1}^D ((x_d - x'_d)/\ell_d)^2}$.
 
@@ -83,7 +84,7 @@ where $r = \sqrt{\sum_{d=1}^D ((x_d - x'_d)/\ell_d)^2}$.
 
 > **Published on `mooncakes.io`**: [`lanmeishuguo/gp@0.1.0`](https://mooncakes.io/docs/lanmeishuguo/gp) — install with `moon add lanmeishuguo/gp@0.1.0` (or consume locally via a MoonBit 1.0 `moon.work` workspace as in [examples/public_consumer/](./examples/public_consumer/)). Verified on GitHub Actions CI ([Run `52532436124`](https://github.com/lanmeishuguo/moonbit-gp/actions/runs/52532436124)).
 
-### 1. Build, Format Check & Run All 79 Tests Across 3 Backends
+### 1. Build, Format Check & Run All 90 Tests Across 3 Backends
 
 ```bash
 moon fmt --check
@@ -98,7 +99,7 @@ moon build --target native --release --deny-warn
 
 ### 2. Core MoonBit Library Usage
 
-All six core workflows are also executable `mbt check` doc-tests in [README.mbt.md](./README.mbt.md):
+All eight core workflows are also executable `mbt check` doc-tests in [README.mbt.md](./README.mbt.md):
 
 ```moonbit
 // 1. Build a composite ARD + noise kernel
@@ -204,21 +205,22 @@ Full raw logs and error tables are documented in [VALIDATION.md](./VALIDATION.md
 
 ## Fixtures & Executable Commands
 
-- **7 Fixtures in `examples/`**:
-  1. `examples/forrester_1d.csv` — 1D Forrester surrogate in SI (`m`, `v`).
-  2. `examples/forrester_1d_mm_mv.csv` — Physical unit-scaling invariance twin (`mm`, `mv`).
-  3. `examples/forrester_1d_utf16le.csv` — UTF-16 LE BOM byte-encoding invariance twin.
-  4. `examples/mauna_loa_periodic.csv` — Synthetic CO₂-style trend + annual seasonality (`RBF + Periodic + White`).
-  5. `examples/branin_2d.csv` — 2D Branin-Hoo BO fixture with ARD `Matern52` and box bounds.
-  6. `examples/sensor_calibration_ard.json` — 3D anisotropic JSON fixture for ARD lengthscale discovery.
-  7. `examples/hartmann_3d_bo.json` — 3D Hartmann JSON fixture for parallel batch `q-EI` BO.
+- **8 Fixtures in `examples/`**:
+  1. `examples/noaa_mauna_loa_co2.csv` — **Real U.S. Federal Government Public-Domain (17 U.S.C. § 105)** NOAA Global Monitoring Laboratory Mauna Loa monthly CO₂ record (60 observations 2016–2025 with real measurement variance `unc²` via `# ALPHA_PER_SAMPLE:`, plus 6 held-out 2026 forecast points — 6/6 within 95% credible band).
+  2. `examples/forrester_1d.csv` — 1D Forrester surrogate in SI (`m`, `v`).
+  3. `examples/forrester_1d_mm_mv.csv` — Physical unit-scaling invariance twin (`mm`, `mv`).
+  4. `examples/forrester_1d_utf16le.csv` — UTF-16 LE BOM byte-encoding invariance twin.
+  5. `examples/mauna_loa_periodic.csv` — Synthetic CO₂-style trend + annual seasonality (`RBF + Periodic + White`).
+  6. `examples/branin_2d.csv` — 2D Branin-Hoo BO fixture with ARD `Matern52` and box bounds.
+  7. `examples/sensor_calibration_ard.json` — 3D anisotropic JSON fixture for ARD lengthscale discovery.
+  8. `examples/hartmann_3d_bo.json` — 3D Hartmann JSON fixture for parallel batch `q-EI` BO.
 - **4 Multi-Backend Executables**: `cmd/main`, `cmd/audit_suite`, `cmd/render_svg`, `cmd/render_html`.
 - **Verification & Gate Scripts**:
   - `python tools/check-moonc-version.py`
   - `python tools/ci-package.py` (real package + 9/9 adversarial ZIP mutants rejected)
-  - `python tools/ci-consumers.py` (34/34 CLI subprocess contract tests)
+  - `python tools/ci-consumers.py` (38/38 CLI subprocess contract tests)
   - `python tools/ci-public-consumer.py` (standalone consumer across `js`, `wasm-gc`, `native`)
-  - `python verification/verify_oracle.py` (NumPy/SciPy + 3-backend drift + LICENSE SHA-256)
+  - `python verification/verify_oracle.py` (15-kernel NumPy/SciPy + 3-backend drift + LICENSE SHA-256)
   - `python tools/bench_perf.py` (5-run median Release benchmark)
 
 ---

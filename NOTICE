@@ -32,3 +32,12 @@ the public mathematical specifications and API design of:
      exact Mills-ratio continued fraction without copied code or lookup tables).
    - D. Ginsbourger, R. Le Riche, L. Carraro (2010), "Kriging Is Well-Suited to
      Parallelize Optimization" — Kriging Believer heuristic for batch q-EI.
+
+3. Public-Domain Scientific Dataset Attribution (17 U.S.C. § 105)
+   - `examples/noaa_mauna_loa_co2.csv` contains real atmospheric CO2 monthly mean
+     observations and measurement uncertainties from the NOAA Global Monitoring
+     Laboratory (GML), Mauna Loa Observatory
+     (https://gml.noaa.gov/webdata/ccgg/trends/co2/co2_mm_mlo.csv;
+     Lan, X., Tans, P., and Thoning, K. W., NOAA Global Monitoring Laboratory).
+     Works of the U.S. Federal Government are in the Public Domain under
+     17 U.S.C. § 105.

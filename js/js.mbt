@@ -148,6 +148,7 @@ pub fn gp_lml_bytes(
       ds.x,
       ds.y,
       alpha_noise=ds.alpha,
+      alpha_per_sample=ds.alpha_per_sample,
       normalize_y=ds.normalize_y,
     ) {
     Err(e) => envelope_err(e.message(), exit_code=2)

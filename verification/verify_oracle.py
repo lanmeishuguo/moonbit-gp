@@ -174,6 +174,16 @@ def verify_all_kernels() -> float:
         kw, gw = ref_white(n, 0.02)
         return kp1 + kp2 + kdot + kw, gp1 + gp2 + gdot + gw
 
+    def build_exp_poly() -> tuple[np.ndarray, list[np.ndarray]]:
+        kc, gc = ref_const(n, 1.2)
+        kd, gd = ref_dot(X, 1.1)
+        ke = kd ** 2
+        ge = [2.0 * kd * g for g in gd]
+        kp = kc * ke
+        gp = [g * ke for g in gc] + [kc * g for g in ge]
+        kw, gw = ref_white(n, 0.05)
+        return kp + kw, gp + gw
+
     cases = [
         ("RBF(0.85)", ref_rbf(X, np.array([0.85]))),
         ("RBF(0.6, 1.4)", ref_rbf(X, np.array([0.6, 1.4]))),
@@ -188,6 +198,7 @@ def verify_all_kernels() -> float:
         ("DotProduct(1.3)", ref_dot(X, 1.3)),
         ("Constant(2.5)", ref_const(n, 2.5)),
         ("White(0.05)", ref_white(n, 0.05)),
+        ("Constant(1.2)*DotProduct(1.1)^2 + White(0.05)", build_exp_poly()),
         (
             "Constant(1.4)*Matern52(0.6, 1.2) + Constant(0.6)*Periodic(0.9, 2.0) + DotProduct(0.5) + White(0.02)",
             build_composite(),
@@ -209,7 +220,7 @@ def verify_all_kernels() -> float:
             err_g = float(np.max(np.abs(g_mbt - g_ref)))
             max_err = max(max_err, err_g)
             assert err_g < 1e-12, f"Kernel {spec} grad[{p}] mismatch: {err_g}"
-    print(f"[PASS] All 14 kernel & composite Gram/gradient cases verified vs NumPy (max_abs_err={max_err:.3e})")
+    print(f"[PASS] All {len(cases)} kernel & composite Gram/gradient cases verified vs NumPy (max_abs_err={max_err:.3e})")
     return max_err
 
 

@@ -547,9 +547,19 @@ pub fn bo_suggest_batch(
       cur_x.push(copy_vector(sugg.x))
       // Kriging Believer hallucination: set virtual observation to predictive mean
       cur_y.push(sugg.pred_mean)
+      let next_alpha_per_sample : Array[Double]? = match
+        cur_model.alpha_per_sample {
+        None => None
+        Some(old_a) => {
+          let arr = copy_vector(old_a)
+          arr.push(0.0)
+          Some(arr)
+        }
+      }
       let halluc_cfg : GprConfig = {
         kernel: cur_model.kernel,
         alpha: cur_model.alpha_noise,
+        alpha_per_sample: next_alpha_per_sample,
         normalize_y: cur_model.normalize_y,
         optimize_hyperparams: false,
         n_restarts: 0,
@@ -625,6 +635,7 @@ pub fn bo_optimize(
     let gpr_cfg : GprConfig = {
       kernel: config.kernel,
       alpha: config.alpha,
+      alpha_per_sample: None,
       normalize_y: config.normalize_y,
       optimize_hyperparams: true,
       n_restarts: config.n_restarts,
@@ -681,6 +692,7 @@ pub fn bo_optimize(
   let final_cfg : GprConfig = {
     kernel: config.kernel,
     alpha: config.alpha,
+    alpha_per_sample: None,
     normalize_y: config.normalize_y,
     optimize_hyperparams: true,
     n_restarts: config.n_restarts,
