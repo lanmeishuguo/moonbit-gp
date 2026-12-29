@@ -323,11 +323,17 @@ def verify_gpr_and_loocv_scipy() -> float:
 
 def verify_acquisitions_and_3_backends() -> tuple[float, float]:
     outputs: dict[str, dict[str, Any]] = {}
-    ext = ".exe" if os.name == "nt" else ""
+    native_cands = [
+        REPO / "_build" / "native" / "release" / "build" / "cmd" / "audit_suite" / "audit_suite.exe",
+        REPO / "_build" / "native" / "release" / "build" / "cmd" / "audit_suite" / "audit_suite",
+        REPO / "target" / "native" / "release" / "build" / "cmd" / "audit_suite" / "audit_suite.exe",
+        REPO / "target" / "native" / "release" / "build" / "cmd" / "audit_suite" / "audit_suite",
+    ]
+    native_bin = next((p for p in native_cands if p.is_file()), native_cands[0])
     cmds = {
         "js": ["node", str(REPO / "_build" / "js" / "release" / "build" / "cmd" / "audit_suite" / "audit_suite.js")],
         "wasm-gc": ["moonrun", str(REPO / "_build" / "wasm-gc" / "release" / "build" / "cmd" / "audit_suite" / "audit_suite.wasm")],
-        "native": [str(REPO / "_build" / "native" / "release" / "build" / "cmd" / "audit_suite" / f"audit_suite{ext}")],
+        "native": [str(native_bin)],
     }
     for target, cmd in cmds.items():
         cp = subprocess.run(cmd, cwd=str(REPO), capture_output=True, text=True, encoding="utf-8", errors="replace")

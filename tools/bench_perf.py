@@ -29,10 +29,11 @@ def find_artifact(target: str) -> Path:
             REPO / "target" / "wasm-gc" / "release" / "build" / "cmd" / "audit_suite" / "audit_suite.wasm",
         ]
     else:
-        ext = ".exe" if os.name == "nt" else ""
         cands = [
-            REPO / "_build" / "native" / "release" / "build" / "cmd" / "audit_suite" / f"audit_suite{ext}",
-            REPO / "target" / "native" / "release" / "build" / "cmd" / "audit_suite" / f"audit_suite{ext}",
+            REPO / "_build" / "native" / "release" / "build" / "cmd" / "audit_suite" / "audit_suite.exe",
+            REPO / "_build" / "native" / "release" / "build" / "cmd" / "audit_suite" / "audit_suite",
+            REPO / "target" / "native" / "release" / "build" / "cmd" / "audit_suite" / "audit_suite.exe",
+            REPO / "target" / "native" / "release" / "build" / "cmd" / "audit_suite" / "audit_suite",
         ]
     for p in cands:
         if p.is_file():
