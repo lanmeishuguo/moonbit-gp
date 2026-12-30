@@ -43,7 +43,7 @@ def main() -> int:
 
     # 1-2: --version and --help
     r = run_cli(["--version"])
-    check("version_flag", r.returncode == 0 and b"moonbit-gp 0.2.1" in r.stdout, r.stderr.decode("utf-8", "replace"))
+    check("version_flag", r.returncode == 0 and b"moonbit-gp 0.2.2" in r.stdout, r.stderr.decode("utf-8", "replace"))
     r = run_cli(["--help"])
     check("help_flag", r.returncode == 0 and b"render-html" in r.stdout)
 

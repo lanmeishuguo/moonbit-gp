@@ -82,7 +82,7 @@ where $r = \sqrt{\sum_{d=1}^D ((x_d - x'_d)/\ell_d)^2}$.
 
 ## Quickstart & Local Integration
 
-> **Published on `mooncakes.io`**: [`lanmeishuguo/gp@0.2.1`](https://mooncakes.io/docs/lanmeishuguo/gp) — install with `moon add lanmeishuguo/gp@0.2.1` (verified live across `js`, `wasm-gc`, and `native`, or consume locally via a MoonBit 1.0 `moon.work` workspace as in [examples/public_consumer/](./examples/public_consumer/)). Verified 100% green on GitHub Actions CI ([Run `52559375674`](https://github.com/lanmeishuguo/moonbit-gp/actions/runs/52559375674)).
+> **Published on `mooncakes.io`**: [`lanmeishuguo/gp@0.2.2`](https://mooncakes.io/docs/lanmeishuguo/gp) — install with `moon add lanmeishuguo/gp@0.2.2` (verified live across `js`, `wasm-gc`, and `native`, or consume locally via a MoonBit 1.0 `moon.work` workspace as in [examples/public_consumer/](./examples/public_consumer/)). Verified 100% green on GitHub Actions CI ([Run `52560152897`](https://github.com/lanmeishuguo/moonbit-gp/actions/runs/52560152897)).
 
 ### 1. Build, Format Check & Run All 92 Tests Across 3 Backends
 
@@ -228,7 +228,7 @@ Full raw logs and error tables are documented in [VALIDATION.md](./VALIDATION.md
 
 ## Out-of-Spec Non-Goals
 
-To keep core dense Cholesky GPR and Bayesian Optimization mathematically complete, deterministic, and zero-dependency across Wasm-GC, JS, and Native, the following separate extensions are explicitly out of scope for v0.2.1:
+To keep core dense Cholesky GPR and Bayesian Optimization mathematically complete, deterministic, and zero-dependency across Wasm-GC, JS, and Native, the following separate extensions are explicitly out of scope for v0.2.2:
 
 - Sparse / inducing-point variational GPs (SVGP / FITC / KISS-GP) and GPU-batched multi-task kernels for $N > 10^4$ datasets;
 - Non-Gaussian classification likelihoods (Laplace / EP / MCMC) and deep kernel learning (neural feature extractors);
