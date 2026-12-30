@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Enforce minimum MoonBit compiler floor (moonc >= 1.0.0-rc1)."""
+"""Enforce minimum MoonBit compiler floor (moonc >= 1.0.0-rc3)."""
 
 from __future__ import annotations
 
@@ -38,12 +38,12 @@ def main() -> int:
     if parsed is None:
         print(f"ERROR: Could not parse moonc version from:\n{out}", file=sys.stderr)
         return 2
-    floor = (1, 0, 0, 0, 1)  # 1.0.0-rc1
+    floor = (1, 0, 0, 0, 3)  # 1.0.0-rc3
     if parsed < floor:
-        print(f"FAIL: moonc version {parsed} is below floor 1.0.0-rc1.\n{out}", file=sys.stderr)
+        print(f"FAIL: moonc version {parsed} is below floor 1.0.0-rc3.\n{out}", file=sys.stderr)
         return 1
     first_moonc = next((ln for ln in out.splitlines() if "moonc" in ln), out)
-    print(f"[PASS] Compiler floor satisfied (>= 1.0.0-rc1): {first_moonc}")
+    print(f"[PASS] Compiler floor satisfied (>= 1.0.0-rc3): {first_moonc}")
     return 0
 
 

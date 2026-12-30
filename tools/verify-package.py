@@ -71,6 +71,13 @@ def verify_zip(zip_path: Path) -> list[str]:
                 if b"\r\n" in raw_lic:
                     errors.append("LICENSE inside package uses CRLF instead of LF")
 
+            if "NOTICE" in norm_map:
+                notice_txt = zf.read(norm_map["NOTICE"]).decode("utf-8", errors="replace")
+                if "Copyright 2026 lanmeishuguo" not in notice_txt:
+                    errors.append("NOTICE missing publisher copyright 'Copyright 2026 lanmeishuguo'")
+                if "Redistributions of source code" not in notice_txt or "AS IS" not in notice_txt:
+                    errors.append("NOTICE missing verbatim upstream BSD-3-Clause terms/disclaimer")
+
             if "moon.mod" in norm_map:
                 mod_txt = zf.read(norm_map["moon.mod"]).decode("utf-8", errors="replace")
                 if 'name = "lanmeishuguo/gp"' not in mod_txt:

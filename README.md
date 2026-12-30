@@ -1,12 +1,28 @@
 # `moonbit-gp` (`lanmeishuguo/gp`)
 
+[![Mooncakes](https://img.shields.io/badge/mooncakes.io-lanmeishuguo%2Fgp-orange.svg)](https://mooncakes.io/docs/lanmeishuguo/gp)
+[![CI](https://github.com/lanmeishuguo/moonbit-gp/actions/workflows/ci.yml/badge.svg)](https://github.com/lanmeishuguo/moonbit-gp/actions/workflows/ci.yml)
 [![License](https://img.shields.io/badge/license-Apache--2.0-blue.svg)](./LICENSE)
 [![MoonBit](https://img.shields.io/badge/moonc-%E2%89%A51.0.0--rc3-purple.svg)](./moon.mod)
 [![Targets](https://img.shields.io/badge/targets-js%20%7C%20wasm--gc%20%7C%20native-success.svg)](./.github/workflows/ci.yml)
 
+> **Install from `mooncakes.io`**: `moon add lanmeishuguo/gp@0.2.3` ([`https://mooncakes.io/docs/lanmeishuguo/gp`](https://mooncakes.io/docs/lanmeishuguo/gp)) — requires `moonc >= 1.0.0-rc3`.
+
 Clean-room, zero-FFI pure MoonBit library and CLI for **Gaussian Process Regression (GPR)** and **Bayesian Optimization (BO)**, inspired by the mathematical specifications of [`scikit-learn`](https://github.com/scikit-learn/scikit-learn) (`sklearn.gaussian_process`, BSD-3-Clause) and Rasmussen & Williams (*Gaussian Processes for Machine Learning*, 2006).
 
 Runs identically across **`js`**, **`wasm-gc`**, and **`native`** with **`0.000e+00`** cross-backend numerical drift, zero third-party runtime dependencies, strict fail-closed UTF-8/UTF-16 decoding, physical unit-scaling invariance, independent numerical audit certificates, and offline SVG/HTML5 diagnostics.
+
+---
+
+## Feature Matrix
+
+| Domain | Implemented Features | Verified Status |
+|---|---|---|
+| **Kernel Algebra** | 9 primitives (`RBF`, `Matern12`/`32`/`52` iso & ARD, `RationalQuadratic`, `Periodic`, `DotProduct`, `Constant`, `White`) + `+`, `*`, `^` (`ExpKernel`) + exact analytical $\partial K/\partial\log\theta$ | NumPy 15-case max err `8.882e-16` |
+| **GPR & Optimization** | Adaptive-jitter Cholesky, scalar `alpha` & heteroscedastic `alpha_per_sample`, exact LML + analytical gradient, multi-start Projected L-BFGS-B (`lo == hi` locking), full covariance, `gpr_sample_prior`/`posterior`, `gpr_update`, `gpr_evaluate`, exact closed-form LOOCV | SciPy max err `2.501e-12`; `scikit-learn` NOAA CO₂ $R^2$ err `7.327e-15` |
+| **Bayesian Optimization** | `EI`, numerically stable `LogEI` (Ament 2023 Mills CF, finite at $z=-100$), `UCB`, `PI`, Thompson Sampling, parallel Batch `q-EI` (Kriging Believer), 4 benchmark suites | `scipy.stats.norm` max err `2.842e-13`; 4/4 benchmarks certified |
+| **Fail-Closed I/O** | Pure-MoonBit UTF-8 / UTF-8 BOM / UTF-16 LE & BE BOM (`16 MiB` cap), SI physical unit scaling (incl. `y_scale^2` variance scaling), allowlisted CSV directives & JSON keys | Unit drift `2.842e-13`; UTF-16 drift `0.000e+00` |
+| **Audit, CLI & Charts** | Independent `audit_gp` / `audit_bo` (7/7 P0-5 tamper controls caught), offline SVG/HTML5 diagnostic exports, 12-subcommand CLI (`tools/gp.cjs`), 4 multi-backend `cmd/*` binaries | 92 tests × 3 targets (debug + `--release`), 40 CLI tests, `0.000e+00` backend drift |
 
 ---
 
@@ -35,9 +51,9 @@ moonbit-gp/
 ├── errors.mbt                                # Fail-closed GpError hierarchy
 ├── math_util.mbt                             # Cholesky, Jacobi eigensolver, erfc/erfcx, Mills LogEI, SplitMix64, Halton
 ├── encoding.mbt                              # Pure-MoonBit strict UTF-8 / UTF-16 LE/BE BOM decoder (16 MiB cap)
-├── kernel.mbt                                # 9 kernels + SumKernel/ProductKernel + exact analytical dK/d(log theta)
+├── kernel.mbt                                # 9 kernels + Sum/Product/ExpKernel + exact analytical dK/d(log theta)
 ├── optimize.mbt                              # Box-constrained Projected L-BFGS-B with Armijo line search
-├── gpr.mbt                                   # Cholesky GP fit, LML+grad, predict, posterior sampling, closed-form LOOCV
+├── gpr.mbt                                   # Cholesky GP fit, LML+grad, predict, prior/posterior sampling, eval, update, LOOCV
 ├── bo.mbt                                    # EI, LogEI, UCB, PI, Thompson, Kriging Believer q-EI, 4 BO benchmarks
 ├── parser.mbt                                # Strict CSV/JSON & kernel expression parser with SI unit normalization
 ├── audit.mbt                                 # Independent audit_gp / audit_bo certificates (P0-5 tamper-proof)
@@ -45,10 +61,10 @@ moonbit-gp/
 ├── cmd/{main,audit_suite,render_svg,render_html}/  # 4 multi-backend Release executables
 ├── js/                                       # MoonBit CJS foreign_library (#export_name) for Node.js CLI
 ├── tools/
-│   ├── gp.cjs                                # Production CLI (10 subcommands, --stdin, --out, --exclusive, exit 0/2/3)
-│   ├── check-moonc-version.py                # Enforces moonc >= 1.0.0-rc1 floor
+│   ├── gp.cjs                                # Production CLI (12 subcommands, --stdin, --out, --exclusive, exit 0/2/3)
+│   ├── check-moonc-version.py                # Enforces moonc >= 1.0.0-rc3 floor
 │   ├── verify-package.py / ci-package.py     # Package archive verification + 9/9 adversarial mutant gate
-│   ├── ci-consumers.py                       # 34 CLI subprocess contract tests
+│   ├── ci-consumers.py                       # 40 CLI subprocess contract tests
 │   ├── ci-public-consumer.py                 # Standalone consumer verification across js/wasm-gc/native
 │   └── bench_perf.py                         # 5-run median Release benchmark across 3 backends
 ├── examples/                                 # 8 CSV/JSON/UTF-16 fixtures + standalone public_consumer/
@@ -82,16 +98,20 @@ where $r = \sqrt{\sum_{d=1}^D ((x_d - x'_d)/\ell_d)^2}$.
 
 ## Quickstart & Local Integration
 
-> **Published on `mooncakes.io`**: [`lanmeishuguo/gp@0.2.2`](https://mooncakes.io/docs/lanmeishuguo/gp) — install with `moon add lanmeishuguo/gp@0.2.2` (verified live across `js`, `wasm-gc`, and `native`, or consume locally via a MoonBit 1.0 `moon.work` workspace as in [examples/public_consumer/](./examples/public_consumer/)). Verified 100% green on GitHub Actions CI ([Run `52560152897`](https://github.com/lanmeishuguo/moonbit-gp/actions/runs/52560152897)).
+> **Published on `mooncakes.io`**: [`lanmeishuguo/gp@0.2.3`](https://mooncakes.io/docs/lanmeishuguo/gp) — install with `moon add lanmeishuguo/gp@0.2.3` (verified live across `js`, `wasm-gc`, and `native`, or consume locally via a MoonBit 1.0 `moon.work` workspace as in [examples/public_consumer/](./examples/public_consumer/)). Continuous verification runs on [GitHub Actions CI](https://github.com/lanmeishuguo/moonbit-gp/actions/workflows/ci.yml) (`ubuntu-latest` + `windows-latest`, `moonc >= 1.0.0-rc3`, debug & `--release`).
 
-### 1. Build, Format Check & Run All 92 Tests Across 3 Backends
+### 1. Build, Format Check & Run All 92 Tests (Debug + `--release`) Across 3 Backends
 
 ```bash
+python tools/check-moonc-version.py
 moon fmt --check
 moon check --target all --deny-warn
 moon test --target js --deny-warn
 moon test --target wasm-gc --deny-warn
 moon test --target native --deny-warn
+moon test --target js --release --deny-warn
+moon test --target wasm-gc --release --deny-warn
+moon test --target native --release --deny-warn
 moon build --target js --release --deny-warn
 moon build --target wasm-gc --release --deny-warn
 moon build --target native --release --deny-warn
@@ -155,6 +175,7 @@ After `moon build --target js --release`, `tools/gp.cjs` invokes the compiled Mo
 | `diff` | Compare two datasets/models within `--tol` (`0` pass, `3` drift) | `node tools/gp.cjs diff examples/forrester_1d.csv examples/forrester_1d_mm_mv.csv --no-opt --tol 1e-12` |
 | `render-svg` | Emit self-contained offline SVG posterior & acquisition chart | `node tools/gp.cjs render-svg examples/forrester_1d.csv --out diag.svg` |
 | `render-html` | Emit self-contained offline HTML5 diagnostic dashboard | `node tools/gp.cjs render-html examples/branin_2d.csv --out report.html` |
+| `kernel-eval` | Evaluate arbitrary kernel Gram matrix $K(X,X)$ & analytical gradients from JSON | `node tools/gp.cjs kernel-eval --stdin < payload.json` |
 
 ### Key CLI Safety Flags & Exit Codes
 
@@ -183,7 +204,7 @@ Full raw logs and error tables are documented in [VALIDATION.md](./VALIDATION.md
 | Physical unit-scaling invariance (`m/v` vs `mm/mv`, incl. heteroscedastic `y_scale^2`) | `examples/forrester_1d*.csv` + unit tests | **`2.842e-13`** | PASS |
 | Encoding invariance (UTF-8 vs UTF-16 LE BOM twin) | `examples/forrester_1d_utf16le.csv` | **`0.000e+00`** | PASS |
 | P0-5 tamper-detection negative controls (Cholesky, $\alpha$, LML, grad, BO, NaN, `alpha_per_sample`) | `audit_gp` / `audit_bo` | **7 / 7 caught** | PASS |
-| `scikit-learn` cross-verifier (10 kernel/heteroscedastic cases + real NOAA Mauna Loa CO₂) | `verification/verify_sklearn.py` (Ubuntu CI Run `52559375674`) | LML **`1.727e-12`**, grad **`1.580e-11`**, mean **`9.663e-13`**, cov **`4.768e-12`**, $R^2$ **`7.327e-15`** | PASS |
+| `scikit-learn` cross-verifier (10 kernel/heteroscedastic cases + real NOAA Mauna Loa CO₂) | `verification/verify_sklearn.py` (Ubuntu CI) | LML **`1.727e-12`**, grad **`1.580e-11`**, mean **`9.663e-13`**, cov **`4.768e-12`**, $R^2$ **`7.327e-15`** | PASS |
 
 ### Closed-Loop Bayesian Optimization (`bo-bench`, `n_init=6`, `n_iter=12`, `LogEI(0.01)`)
 
@@ -228,7 +249,7 @@ Full raw logs and error tables are documented in [VALIDATION.md](./VALIDATION.md
 
 ## Out-of-Spec Non-Goals
 
-To keep core dense Cholesky GPR and Bayesian Optimization mathematically complete, deterministic, and zero-dependency across Wasm-GC, JS, and Native, the following separate extensions are explicitly out of scope for v0.2.2:
+To keep core dense Cholesky GPR and Bayesian Optimization mathematically complete, deterministic, and zero-dependency across Wasm-GC, JS, and Native, the following separate extensions are explicitly out of scope for v0.2.3:
 
 - Sparse / inducing-point variational GPs (SVGP / FITC / KISS-GP) and GPU-batched multi-task kernels for $N > 10^4$ datasets;
 - Non-Gaussian classification likelihoods (Laplace / EP / MCMC) and deep kernel learning (neural feature extractors);

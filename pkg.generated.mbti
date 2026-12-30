@@ -6,7 +6,7 @@ import {
 }
 
 // Values
-pub const GP_VERSION : String = "0.2.2"
+pub const GP_VERSION : String = "0.2.3"
 
 pub const MAX_INPUT_BYTES : Int32 = 16777216
 

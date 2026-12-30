@@ -1,8 +1,8 @@
 name = "lanmeishuguo/gp_public_consumer"
-version = "0.2.2"
+version = "0.2.3"
 license = "Apache-2.0"
 preferred_target = "wasm-gc"
 
 import {
-  "lanmeishuguo/gp@0.2.2",
+  "lanmeishuguo/gp@0.2.3",
 }

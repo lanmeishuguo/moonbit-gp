@@ -1,8 +1,42 @@
-# `lanmeishuguo/gp` (`moonbit-gp`) — Executable API Examples
+# `lanmeishuguo/gp` (`moonbit-gp`)
 
-This file contains executable MoonBit `mbt check` doc-tests verified on every `moon test` run across `js`, `wasm-gc`, and `native` with `--deny-warn`. For complete architecture, accuracy tables, CLI reference, and benchmarks, see [README.md](./README.md) and [VALIDATION.md](./VALIDATION.md).
+[![Mooncakes](https://img.shields.io/badge/mooncakes.io-lanmeishuguo%2Fgp-orange.svg)](https://mooncakes.io/docs/lanmeishuguo/gp)
+[![CI](https://github.com/lanmeishuguo/moonbit-gp/actions/workflows/ci.yml/badge.svg)](https://github.com/lanmeishuguo/moonbit-gp/actions/workflows/ci.yml)
+[![License](https://img.shields.io/badge/license-Apache--2.0-blue.svg)](./LICENSE)
+[![MoonBit](https://img.shields.io/badge/moonc-%E2%89%A51.0.0--rc3-purple.svg)](./moon.mod)
+[![Targets](https://img.shields.io/badge/targets-js%20%7C%20wasm--gc%20%7C%20native-success.svg)](./.github/workflows/ci.yml)
 
-## 1. Composable Kernel Algebra & Exact Analytical Gradients
+Clean-room, zero-FFI pure MoonBit library and CLI for **Gaussian Process Regression (GPR)** and **Bayesian Optimization (BO)**, inspired by [`scikit-learn`](https://github.com/scikit-learn/scikit-learn) (`sklearn.gaussian_process`, BSD-3-Clause) and Rasmussen & Williams (*GPML*, 2006).
+
+- **Mooncakes Package**: https://mooncakes.io/docs/lanmeishuguo/gp (`lanmeishuguo/gp@0.2.3`)
+- **GitHub Repository**: https://github.com/lanmeishuguo/moonbit-gp
+- **Full Documentation**: [README.md](./README.md) | [VALIDATION.md](./VALIDATION.md) | [SOURCES.md](./SOURCES.md) | [PROPOSAL.md](./PROPOSAL.md)
+
+## Installation
+
+Requires `moonc >= 1.0.0-rc3`:
+
+```bash
+moon add lanmeishuguo/gp@0.2.3
+```
+
+## Feature Matrix
+
+| Capability | Details | Verified Oracle / Drift |
+|---|---|---|
+| **Composable Kernels (`kernel.mbt`)** | 9 primitives (`RBF`, `Matern12`/`32`/`52` iso & ARD, `RationalQuadratic`, `Periodic`, `DotProduct`, `Constant`, `White`) + `+` / `*` / `^` (`ExpKernel`) with exact analytical $\partial K/\partial \log\theta$ | NumPy 15-case max err `8.882e-16` |
+| **GPR Inference & L-BFGS-B (`gpr.mbt`, `optimize.mbt`)** | Adaptive-jitter Cholesky, scalar & heteroscedastic `alpha_per_sample`, multi-start box-constrained L-BFGS-B (`lo == hi` locking), full covariance, prior/posterior sampling, `gpr_update`, `gpr_evaluate`, exact closed-form LOOCV (Eq. 5.12) | SciPy max err `2.501e-12`; `scikit-learn` NOAA CO₂ $R^2$ err `7.327e-15` |
+| **Bayesian Optimization (`bo.mbt`)** | `EI`, cancellation-free `LogEI` (Ament 2023 Mills CF, finite at $z=-100$), `UCB`, `PI`, Thompson Sampling, parallel Batch `q-EI` (Kriging Believer), 4 built-in benchmarks | `scipy.stats.norm` max err `2.842e-13` |
+| **Fail-Closed I/O (`encoding.mbt`, `parser.mbt`)** | Pure-MoonBit strict UTF-8 / UTF-8 BOM / UTF-16 LE & BE BOM (`16 MiB` cap), SI physical unit scaling (incl. `y_scale^2` variance scaling), allowlisted CSV directives & JSON keys | Unit drift `2.842e-13`; UTF-16 drift `0.000e+00` |
+| **Audit & Diagnostics (`audit.mbt`, `svg.mbt`, `report.mbt`)** | Independent `audit_gp` / `audit_bo` certificates (7/7 P0-5 tamper controls caught), offline SVG/HTML5 charts, 12-subcommand CLI (`tools/gp.cjs`) | 3-backend (`js`/`wasm-gc`/`native`) drift `0.000e+00` |
+
+---
+
+## Executable API Examples (`mbt check`)
+
+All 8 examples below are compiled and executed on every `moon test` run across `js`, `wasm-gc`, and `native` (both debug and `--release`, `--deny-warn`).
+
+### 1. Composable Kernel Algebra & Exact Analytical Gradients
 
 ```mbt check
 ///|
@@ -19,7 +53,7 @@ test "doc: composable kernel algebra" {
 }
 ```
 
-## 2. Gaussian Process Fit, LML Optimization & Posterior Prediction
+### 2. Gaussian Process Fit, LML Optimization & Posterior Prediction
 
 ```mbt check
 ///|
@@ -40,7 +74,7 @@ test "doc: gpr fit and posterior prediction" {
 }
 ```
 
-## 3. Exact Closed-Form LOOCV Shortcut (Rasmussen & Williams Eq. 5.12)
+### 3. Exact Closed-Form LOOCV Shortcut (Rasmussen & Williams Eq. 5.12)
 
 ```mbt check
 ///|
@@ -63,7 +97,7 @@ test "doc: exact closed-form loocv" {
 }
 ```
 
-## 4. Bayesian Optimization (`LogEI` + Batch `q-EI` Kriging Believer)
+### 4. Bayesian Optimization (`LogEI` + Batch `q-EI` Kriging Believer)
 
 ```mbt check
 ///|
@@ -94,7 +128,7 @@ test "doc: bayesian optimization single and batch suggestion" {
 }
 ```
 
-## 5. Strict Unit-Scaled Dataset Parsing & Fail-Closed Audit Certificate
+### 5. Strict Unit-Scaled Dataset Parsing & Fail-Closed Audit Certificate
 
 ```mbt check
 ///|
@@ -120,7 +154,7 @@ test "doc: unit scaling and audit_gp certification" {
 }
 ```
 
-## 6. Offline SVG & HTML5 Diagnostic Rendering
+### 6. Offline SVG & HTML5 Diagnostic Rendering
 
 ```mbt check
 ///|
@@ -141,7 +175,7 @@ test "doc: offline svg and html rendering" {
 }
 ```
 
-## 7. Polynomial Exponentiation Kernel, Heteroscedastic Noise & Held-Out Evaluation
+### 7. Polynomial Exponentiation Kernel, Heteroscedastic Noise & Held-Out Evaluation
 
 ```mbt check
 ///|
@@ -168,7 +202,7 @@ test "doc: polynomial kernel, heteroscedastic alpha_per_sample, and gpr_evaluate
 }
 ```
 
-## 8. Prior Sampling & Online Incremental Conditioning
+### 8. Prior Sampling & Online Incremental Conditioning
 
 ```mbt check
 ///|
@@ -194,4 +228,31 @@ test "doc: prior sampling and online incremental gpr_update" {
   assert_eq(updated.x_train.length(), 3)
   assert_true(@gp.audit_gp(updated).certified)
 }
+```
+
+---
+
+## Reproducible CLI, Executables & Multi-Backend Verification
+
+```bash
+# 1. Verify compiler floor (>= 1.0.0-rc3), formatting, .mbti & all-target check
+python tools/check-moonc-version.py
+moon fmt --check
+moon check --target all --deny-warn
+
+# 2. Run all 92 tests (debug + --release) across js, wasm-gc, and native
+moon test --target js --deny-warn && moon test --target js --release --deny-warn
+moon test --target wasm-gc --deny-warn && moon test --target wasm-gc --release --deny-warn
+moon test --target native --deny-warn && moon test --target native --release --deny-warn
+
+# 3. Build release JS library and run CLI on real NOAA Mauna Loa CO2 & BO fixtures
+moon build --target js --release --deny-warn
+node tools/gp.cjs eval examples/noaa_mauna_loa_co2.csv
+node tools/gp.cjs audit examples/forrester_1d.csv
+node tools/gp.cjs suggest examples/hartmann_3d_bo.json --batch 3
+
+# 4. Run standalone MoonBit executables & offline SVG/HTML5 generators
+moon run --target wasm-gc --release cmd/main
+moon run --target wasm-gc --release cmd/render_svg
+moon run --target wasm-gc --release cmd/render_html
 ```
