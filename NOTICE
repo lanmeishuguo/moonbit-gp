@@ -35,9 +35,11 @@ the public mathematical specifications and API design of:
 
 3. Public-Domain Scientific Dataset Attribution (17 U.S.C. § 105)
    - `examples/noaa_mauna_loa_co2.csv` contains real atmospheric CO2 monthly mean
-     observations and measurement uncertainties from the NOAA Global Monitoring
-     Laboratory (GML), Mauna Loa Observatory
-     (https://gml.noaa.gov/webdata/ccgg/trends/co2/co2_mm_mlo.csv;
-     Lan, X., Tans, P., and Thoning, K. W., NOAA Global Monitoring Laboratory).
+     observations and measurement uncertainties strictly from the 2016-2026
+     post-1974 NOAA Global Monitoring Laboratory (GML) federal record (zero
+     1958-1974 Scripps Institution of Oceanography records; Dec 2022 - Jul 4,
+     2023 measured at Maunakea Observatories during the Mauna Loa eruption):
+     https://gml.noaa.gov/webdata/ccgg/trends/co2/co2_mm_mlo.csv
+     (Lan, X., Tans, P., and Thoning, K. W., NOAA Global Monitoring Laboratory).
      Works of the U.S. Federal Government are in the Public Domain under
-     17 U.S.C. § 105.
+     17 U.S.C. § 105, and raw physical measurements are uncopyrightable facts.

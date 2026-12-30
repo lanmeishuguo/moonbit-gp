@@ -51,7 +51,7 @@ moonbit-gp/
 │   ├── ci-consumers.py                       # 34 CLI subprocess contract tests
 │   ├── ci-public-consumer.py                 # Standalone consumer verification across js/wasm-gc/native
 │   └── bench_perf.py                         # 5-run median Release benchmark across 3 backends
-├── examples/                                 # 7 CSV/JSON/UTF-16 fixtures + standalone public_consumer/
+├── examples/                                 # 8 CSV/JSON/UTF-16 fixtures + standalone public_consumer/
 └── verification/                             # Offline NumPy/SciPy (verify_oracle.py) & scikit-learn (verify_sklearn.py)
 ```
 
